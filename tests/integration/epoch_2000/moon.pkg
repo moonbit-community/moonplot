@@ -1,7 +1,7 @@
 import {
-  "Lampese/mathplotlib/scene/axis",
-  "Lampese/mathplotlib/core",
-  "Lampese/mathplotlib/ticker/date",
-  "Lampese/mathplotlib/ticker/date/tzdb",
-  "Lampese/mathplotlib/pyplot",
+  "moonbit-community/moonplot/scene/axis",
+  "moonbit-community/moonplot/core",
+  "moonbit-community/moonplot/ticker/date",
+  "moonbit-community/moonplot/ticker/date/tzdb",
+  "moonbit-community/moonplot/pyplot",
 } for "test"

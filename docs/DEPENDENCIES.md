@@ -3,13 +3,13 @@
 本项目以实用绘图能力对齐为目标，现行范围见 [路线图](MIGRATION_PLAN.md)。依赖只在对应层确实需要时接入，核心数据模型和场景模型不暴露第三方类型。
 
 候选表记录历史核查结果，版本和可用性须在实际接入前重新验证。
-当前采用统一 module `Lampese/mathplotlib@0.2.1`，Rabbita 是同一模块中的 JS 子包。
+当前采用统一 module `moonbit-community/moonplot@0.2.1`，Rabbita 是同一模块中的 JS 子包。
 安装与发布状态见 [发布说明](PUBLISHING.md)，实现与复现见 [DOM 验收](RABBITA_DOM.md)和
 [组件使用说明](../rabbita/README.md)。
 
 ## 统一模块中的 Rabbita 子包
 
-`rabbita/` 对应 `Lampese/mathplotlib/rabbita`，通过 `supported_targets = "js"` 限定浏览器包。
+`rabbita/` 对应 `moonbit-community/moonplot/rabbita`，通过 `supported_targets = "js"` 限定浏览器包。
 它固定 `moonbit-community/rabbita@0.16.7`，复用 `Milky2018/xml@0.5.0` 将同次渲染的 SVG
 转为公开节点树。核心 facade、Scene、Drawing 与 SVG renderer 不 import Rabbita；
 组件公开接口可以使用 Rabbita 类型，核心模型中没有 UI 类型。

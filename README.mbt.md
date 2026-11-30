@@ -50,16 +50,16 @@ Support varies by chart and option. See the
 
 ## Getting Started
 
-MoonPlot uses the **`Lampese/mathplotlib@0.18.0`** module. See [publication status and installation instructions](docs/PUBLISHING.md).
+MoonPlot uses the **`moonbit-community/moonplot@0.19.0`** module. See [publication status and installation instructions](docs/PUBLISHING.md).
 From your application's module directory, add it with:
 
 ```sh
-moon add Lampese/mathplotlib@0.18.0
+moon add moonbit-community/moonplot@0.19.0
 ```
 
-Import `Lampese/mathplotlib` for static plotting, and add
-`Lampese/mathplotlib/rabbita` when composing browser components. Both packages
-come from the same installation. The package alias `@mathplotlib` and plotting
+Import `moonbit-community/moonplot` for static plotting, and add
+`moonbit-community/moonplot/rabbita` when composing browser components. Both packages
+come from the same installation. The package alias `@moonplot` and plotting
 method names stay the same. Installing this module resolves its declared
 Rabbita dependencies too; the core plotting packages do not import UI types.
 
@@ -88,17 +88,17 @@ currently provide standalone PNG export.
 
 ## Library Usage
 
-The project is named **MoonPlot** and its module ID is **`Lampese/mathplotlib`**.
+The project is named **MoonPlot** and its module ID is **`moonbit-community/moonplot`**.
 When migrating from the earlier source release, replace the old
-`mathplotlib/mathplotlib` prefix with `Lampese/mathplotlib`. Existing
-`@mathplotlib` calls remain valid; see the [path migration notes](docs/PUBLISHING.md).
+`mathplotlib/mathplotlib` prefix with `moonbit-community/moonplot`. Existing
+`@moonplot` calls remain valid; see the [path migration notes](docs/PUBLISHING.md).
 
 A package using the library imports the root plotting API in `moon.pkg`:
 
 ```moonbit nocheck
 ///|
 import {
-  "Lampese/mathplotlib",
+  "moonbit-community/moonplot",
 }
 ```
 
@@ -108,7 +108,7 @@ This compact example uses explicit limits and ticks:
 ```moonbit nocheck
 ///|
 fn main raise {
-  let fig = @mathplotlib.figure(width=640, height=400)
+  let fig = @moonplot.figure(width=640, height=400)
   fig.set_title("A MoonPlot chart")
   fig.set_x_label("Sample")
   fig.set_y_label("Value")
@@ -147,7 +147,7 @@ moon run cmd/gallery --target native > gallery.svg
 
 This example combines line, scatter, and categorical bar charts with automatic
 ranges and ticks. Set a legend corner with
-`axes.set_legend_position(@mathplotlib.LegendPosition::UpperLeft)`.
+`axes.set_legend_position(@moonplot.LegendPosition::UpperLeft)`.
 `UpperRight` (the default), `LowerLeft`, and `LowerRight` are also available.
 
 ![Everyday charts rendered by MoonPlot](assets/gallery.png)
@@ -164,8 +164,8 @@ Rabbita `Html` using public SVG node constructors. Add it to your application's
 ```moonbit nocheck
 ///|
 import {
-  "Lampese/mathplotlib",
-  "Lampese/mathplotlib/rabbita" @plot_dom,
+  "moonbit-community/moonplot",
+  "moonbit-community/moonplot/rabbita" @plot_dom,
   "moonbit-community/rabbita",
 }
 ```

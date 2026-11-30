@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Lampese/mathplotlib/config"
+package "moonbit-community/moonplot/config"
 
 import {
-  "Lampese/mathplotlib/core",
+  "moonbit-community/moonplot/core",
   "moonbitlang/core/bigint",
   "moonbitlang/core/debug",
 }
@@ -125,11 +125,12 @@ pub fn y_margin() -> Double
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum MinorTickDivisions {
   Text(String)
   Number(Double)
   Integer(@bigint.BigInt)
-} derive(Eq, @debug.Debug)
+}
 pub fn MinorTickDivisions::equal(Self, Self) -> Bool
 pub fn MinorTickDivisions::not_equal(Self, Self) -> Bool
 pub fn MinorTickDivisions::to_repr(Self) -> @debug.Repr
@@ -138,8 +139,8 @@ pub struct NumericLocale {
   // private fields
 }
 pub fn NumericLocale::decimal_point(Self) -> String
-pub fn NumericLocale::grouping(Self) -> Array[Int]
-pub fn NumericLocale::new(decimal_point? : String, thousands_sep? : String, grouping? : Array[Int]) -> Self
+pub fn NumericLocale::grouping(Self) -> Array[Int32]
+pub fn NumericLocale::new(decimal_point? : String, thousands_sep? : String, grouping? : Array[Int32]) -> Self
 pub fn NumericLocale::thousands_sep(Self) -> String
 
 pub struct RcParams {

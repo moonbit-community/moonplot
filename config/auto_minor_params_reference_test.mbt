@@ -3877,7 +3877,7 @@ test "minor ndivs original rc validator 129" {
     horizontal=false,
   )
   let before = @config.rc_params()
-  @config.set_minor_tick_divisions(@config.MinorTickDivisions::Text(" +2 "))
+  @config.set_minor_tick_divisions(@config.MinorTickDivisions::Text("\u{2028}+2\u{2028}"))
   verify_minor_tick_divisions(
     @config.minor_tick_divisions(),
     @config.MinorTickDivisions::Integer(@bigint.BigInt::from_string("2")),
@@ -3904,7 +3904,7 @@ test "minor ndivs original rc validator 130" {
     horizontal=false,
   )
   let before = @config.rc_params()
-  @config.set_minor_tick_divisions(@config.MinorTickDivisions::Text(" +2 "))
+  @config.set_minor_tick_divisions(@config.MinorTickDivisions::Text("\u{2029}+2\u{2029}"))
   verify_minor_tick_divisions(
     @config.minor_tick_divisions(),
     @config.MinorTickDivisions::Integer(@bigint.BigInt::from_string("2")),

@@ -21,7 +21,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 在自己的应用安装：
 
 ```sh
-moon add Lampese/mathplotlib@0.3.0
+moon add moonbit-community/moonplot@0.3.0
 # 应用直接调用 Rabbita 框架 API 时也要声明框架依赖。
 moon add moonbit-community/rabbita@0.16.7
 ```
@@ -101,7 +101,7 @@ let chart = @plot_dom.view(
 
 ## 结构化数据与无 UI 命中
 
-从 `Lampese/mathplotlib/drawing` 可使用以下类型；根包也重新导出这些类型：
+从 `moonbit-community/moonplot/drawing` 可使用以下类型；根包也重新导出这些类型：
 
 - `HitPoint`：panel/artist/原始 sample 索引、数值 x/y、内在 SVG x/y，原字段保持不变。
 - `HitInfo`：`point`、`kind`、`series`、`category?`、`value`、`interval?`、`fraction?`。

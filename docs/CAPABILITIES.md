@@ -11,7 +11,7 @@ MoonPlot 面向实际绘图需求，先提供可用的小功能，再逐步完�
 具体范围见[本次验收](MILESTONE_M17.md)；本轮发布后未启动新功能扩展。
 
 **M2 v0.2.0** 补齐多图 SVG 资源隔离和独立接入版本包，详见 [M2 历史记录](MILESTONE_M2.md)。
-当前正式分发为 **`Lampese/mathplotlib@0.18.0`** 单一 module，静态根包与 Rabbita 子包一起安装；
+当前正式分发为 **`moonbit-community/moonplot@0.19.0`** 单一 module，静态根包与 Rabbita 子包一起安装；
 发布状态和安装方式见 [接入说明](PUBLISHING.md)。
 
 ## 如何理解状态
@@ -52,7 +52,7 @@ MoonPlot 面向实际绘图需求，先提供可用的小功能，再逐步完�
 | 浏览器组件 | `Figure::to_drawing()` 与 `rabbita` JS 子包 | 真实 SVG DOM；折线/散点、柱形/直方图/饼环图、nearest 标量热图、flat矩形网格、二维计数及误差/面积/箱线/六角格/小提琴/离散曲线/Stem/Quiver/Barbs/线等值线的语义命中与自定义提示；填色等值区和三角面着色分别随0.13.0/0.14.0交付；连续流线 body 提示随0.15.0交付；应用控制图例与数据更新；仅 JS 浏览器 |
 
 常用入口可从根包使用，较细的功能分布在 `scene`、`ticker`、`transforms` 等包。
-当前模块导入名为 `Lampese/mathplotlib`，展示名为 MoonPlot；浏览器组件导入 `Lampese/mathplotlib/rabbita`。
+当前模块导入名为 `moonbit-community/moonplot`，展示名为 MoonPlot；浏览器组件导入 `moonbit-community/moonplot/rabbita`。
 具体调用方式见 [使用指南](USAGE.md) 和 [项目首页](../README.md)。
 
 ## 可运行示例与验证依据

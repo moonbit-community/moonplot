@@ -4,8 +4,8 @@ Interactive MoonPlot SVG components built with public
 [Rabbita](https://github.com/moonbit-community/rabbita) APIs. The component returns
 real SVG DOM inside composable `Html`; your application owns its state.
 
-The component is the **`Lampese/mathplotlib/rabbita` package** in the unified
-`Lampese/mathplotlib@0.18.0` module. See [installation and release status](../docs/PUBLISHING.md)
+The component is the **`moonbit-community/moonplot/rabbita` package** in the unified
+`moonbit-community/moonplot@0.19.0` module. See [installation and release status](../docs/PUBLISHING.md)
 for the current publication result. There is no separate adapter module to install.
 
 ![Two interactive charts](https://raw.githubusercontent.com/moonbit-community/moonplot/master/assets/rabbita-interactive.png)
@@ -15,16 +15,16 @@ for the current publication result. There is no separate adapter module to insta
 From your application's module directory:
 
 ```sh
-moon add Lampese/mathplotlib@0.18.0
+moon add moonbit-community/moonplot@0.19.0
 ```
 
 Import the packages used by your application's view in `moon.pkg`:
 
 ```moonbit nocheck
 import {
-  "Lampese/mathplotlib",
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/rabbita" @plot_dom,
+  "moonbit-community/moonplot",
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/rabbita" @plot_dom,
   "moonbit-community/rabbita",
   "moonbit-community/rabbita/html",
 }
@@ -33,7 +33,7 @@ supported_targets = "js"
 ```
 
 Keep the explicit `@plot_dom` alias so it does not conflict with Rabbita's own
-`@rabbita` alias. The core facade still uses `@mathplotlib`.
+`@rabbita` alias. The core facade still uses `@moonplot`.
 Installing this one module resolves its declared Rabbita dependencies too.
 Core plotting, Scene and Drawing do not import UI types; the browser component
 and its executables declare `supported_targets = "js"`.
@@ -302,7 +302,7 @@ browser checks, 7 resource groups and independent release-consumer acceptance;
 those historical results are separate from the unified package's publication checks.
 
 The earlier `moonbit-community/moonplot-rabbita` module path is replaced by
-`Lampese/mathplotlib/rabbita`. See [migration notes](../docs/PUBLISHING.md#从早期模块路径迁移)
+`moonbit-community/moonplot/rabbita`. See [migration notes](../docs/PUBLISHING.md#从早期模块路径迁移)
 for the static package prefix change too.
 
 Licensed under [Apache 2.0](../LICENSE). See the module's

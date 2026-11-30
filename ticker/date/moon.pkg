@@ -1,8 +1,8 @@
 import {
-  "Lampese/mathplotlib/internal/tick_grid",
-  "Lampese/mathplotlib/config",
-  "Lampese/mathplotlib/internal/date_epoch" @epoch_data,
-  "Lampese/mathplotlib/internal/date_host",
+  "moonbit-community/moonplot/internal/tick_grid",
+  "moonbit-community/moonplot/config",
+  "moonbit-community/moonplot/internal/date_epoch" @epoch_data,
+  "moonbit-community/moonplot/internal/date_host",
   "caijiewei295/tzif-engine" @tzif,
   "caijiewei295/tzif-engine/types" @tztypes,
   "caijiewei295/tzif-engine/posix" @tzposix,

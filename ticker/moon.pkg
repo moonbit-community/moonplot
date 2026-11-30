@@ -1,8 +1,8 @@
 import {
-  "Lampese/mathplotlib/config",
-  "Lampese/mathplotlib/ticker/scale",
-  "Lampese/mathplotlib/internal/tick_grid",
-  "Lampese/mathplotlib/core",
+  "moonbit-community/moonplot/config",
+  "moonbit-community/moonplot/ticker/scale",
+  "moonbit-community/moonplot/internal/tick_grid",
+  "moonbit-community/moonplot/core",
   "moonbitlang/core/math",
   "moonbitlang/core/bigint",
   "moonbitlang/core/debug",

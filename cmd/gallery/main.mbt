@@ -1,7 +1,7 @@
 ///|
 /// A small gallery of everyday charts, printed as one SVG document.
 fn main raise {
-  let fig = @mathplotlib.figure(width=1200, height=420)
+  let fig = @moonplot.figure(width=1200, height=420)
   let panels = fig.subplots(1, 3)
   fig.subplots_adjust(
     left=0.065,
@@ -28,7 +28,7 @@ fn main raise {
     color="#f97316",
     label="Series B",
   )
-  line.set_legend_position(@mathplotlib.LegendPosition::UpperLeft)
+  line.set_legend_position(@moonplot.LegendPosition::UpperLeft)
   let scatter = panels[1]
   scatter.set_title("Scatter")
   scatter.set_x_label("x")
@@ -36,13 +36,13 @@ fn main raise {
   scatter.grid(visible=true, color="#e2e8f0", linewidth=0.7)
   scatter.scatter(
     [
-      @mathplotlib.point(1.0, 1.2),
-      @mathplotlib.point(1.5, 2.0),
-      @mathplotlib.point(2.0, 1.7),
-      @mathplotlib.point(2.5, 3.1),
-      @mathplotlib.point(3.0, 2.6),
-      @mathplotlib.point(3.5, 3.8),
-      @mathplotlib.point(4.0, 3.4),
+      @moonplot.point(1.0, 1.2),
+      @moonplot.point(1.5, 2.0),
+      @moonplot.point(2.0, 1.7),
+      @moonplot.point(2.5, 3.1),
+      @moonplot.point(3.0, 2.6),
+      @moonplot.point(3.5, 3.8),
+      @moonplot.point(4.0, 3.4),
     ],
     color="#16a34a",
   )

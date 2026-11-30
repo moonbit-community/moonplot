@@ -1,10 +1,10 @@
 ///|
 test "a bar spanning both Logit boundaries draws and hits the valid viewport" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.grouped_bar(["A"], [[1.0]], labels=["Whole"])
   ax.legend([])
-  ax.set_y_scale(@mathplotlib.logit_scale())
+  ax.set_y_scale(@moonplot.logit_scale())
   ax.set_x_limits(-0.5, 0.5)
   ax.set_y_limits(0.1, 0.9)
   let drawing = fig.to_drawing()
@@ -18,7 +18,7 @@ test "vertical and horizontal Logit bars retain original values while both ends 
     for inverted in [false, true] {
       for mode in ["mask", "clip"] {
         for (baseline, value) in [(0.0, 1.0), (-1.0, 3.0), (2.0, -3.0)] {
-          let fig = @mathplotlib.figure(width=400, height=200)
+          let fig = @moonplot.figure(width=400, height=200)
           let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
           ax.stacked_bar(
             ["Probability"],
@@ -32,11 +32,11 @@ test "vertical and horizontal Logit bars retain original values while both ends 
           let lo = if inverted { 0.9 } else { 0.1 }
           let hi = if inverted { 0.1 } else { 0.9 }
           if horizontal {
-            ax.set_x_scale(@mathplotlib.logit_scale(nonpositive=mode))
+            ax.set_x_scale(@moonplot.logit_scale(nonpositive=mode))
             ax.set_x_limits(lo, hi)
             ax.set_y_limits(-0.5, 0.5)
           } else {
-            ax.set_y_scale(@mathplotlib.logit_scale(nonpositive=mode))
+            ax.set_y_scale(@moonplot.logit_scale(nonpositive=mode))
             ax.set_y_limits(lo, hi)
             ax.set_x_limits(-0.5, 0.5)
           }
@@ -66,7 +66,7 @@ test "vertical and horizontal Logit bars retain original values while both ends 
             ),
           )
           guard target.shape
-            is @mathplotlib.HitShape::Rectangle(x, y, width, height) else {
+            is @moonplot.HitShape::Rectangle(x, y, width, height) else {
             fail("expected clipped rectangle")
           }
           if horizontal {
@@ -110,7 +110,7 @@ test "bars wholly beyond either Logit domain edge never paint or return a hit" {
     for inverted in [false, true] {
       for
         (baseline, value) in [(-3.0, 1.0), (-1.0, 1.0), (1.0, 1.0), (3.0, -1.0)] {
-        let fig = @mathplotlib.figure(width=400, height=200)
+        let fig = @moonplot.figure(width=400, height=200)
         let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
         ax.grouped_bar(["Outside"], [[value]], horizontal~, baseline~, colors=[
           "red",
@@ -119,11 +119,11 @@ test "bars wholly beyond either Logit domain edge never paint or return a hit" {
         let lo = if inverted { 0.9 } else { 0.1 }
         let hi = if inverted { 0.1 } else { 0.9 }
         if horizontal {
-          ax.set_x_scale(@mathplotlib.logit_scale())
+          ax.set_x_scale(@moonplot.logit_scale())
           ax.set_x_limits(lo, hi)
           ax.set_y_limits(-0.5, 0.5)
         } else {
-          ax.set_y_scale(@mathplotlib.logit_scale())
+          ax.set_y_scale(@moonplot.logit_scale())
           ax.set_y_limits(lo, hi)
           ax.set_x_limits(-0.5, 0.5)
         }

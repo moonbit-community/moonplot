@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Lampese/mathplotlib/internal/color_names"
+package "moonbit-community/moonplot/internal/color_names"
 
 import {
-  "Lampese/mathplotlib/core/colors",
+  "moonbit-community/moonplot/core/colors",
 }
 
 // Values

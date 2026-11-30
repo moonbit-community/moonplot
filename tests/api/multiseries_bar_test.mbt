@@ -5,7 +5,7 @@ fn bars_close(actual : Double, expected : Double) -> Unit raise {
 
 ///|
 test "grouped bars use centered slots explicit widths categories series and containers" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   let categories = ["North", "South"]
   let first = [3.0, 5.0]
@@ -16,10 +16,10 @@ test "grouped bars use centered slots explicit widths categories series and cont
   ax.legend([])
   let artists = ax.artists()
   assert_eq(artists.length(), 2)
-  guard artists[0] is @mathplotlib.Artist::BarSegments(a, false, style_a) else {
+  guard artists[0] is @moonplot.Artist::BarSegments(a, false, style_a) else {
     fail("expected vertical bar segments")
   }
-  guard artists[1] is @mathplotlib.Artist::BarSegments(b, false, style_b) else {
+  guard artists[1] is @moonplot.Artist::BarSegments(b, false, style_b) else {
     fail("expected second series")
   }
   bars_close(a[0].position, -0.2)
@@ -60,7 +60,7 @@ test "grouped bars use centered slots explicit widths categories series and cont
 ///|
 test "stacked bars independently accumulate signs and retain segment magnitudes at nonzero baseline" {
   for horizontal in [false, true] {
-    let fig = @mathplotlib.figure(width=400, height=200)
+    let fig = @moonplot.figure(width=400, height=200)
     fig.stacked_bar(
       ["North", "South"],
       [[2.0, -3.0], [4.0, -5.0], [-1.0, 6.0]],
@@ -72,7 +72,7 @@ test "stacked bars independently accumulate signs and retain segment magnitudes 
     fig.legend([])
     let starts : Array[Array[Double]] = []
     for artist in fig.artists() {
-      guard artist is @mathplotlib.Artist::BarSegments(segments, sideways, _) else {
+      guard artist is @moonplot.Artist::BarSegments(segments, sideways, _) else {
         fail("expected bar segments")
       }
       assert_eq(sideways, horizontal)
@@ -117,12 +117,12 @@ test "stacked bars independently accumulate signs and retain segment magnitudes 
       assert_eq(
         target.info.kind,
         if horizontal {
-          @mathplotlib.HitKind::BarH
+          @moonplot.HitKind::BarH
         } else {
-          @mathplotlib.HitKind::Bar
+          @moonplot.HitKind::Bar
         },
       )
-      guard target.shape is @mathplotlib.HitShape::Rectangle(x, y, w, h) else {
+      guard target.shape is @moonplot.HitShape::Rectangle(x, y, w, h) else {
         fail("expected painted rectangle")
       }
       assert_eq(
@@ -136,17 +136,17 @@ test "stacked bars independently accumulate signs and retain segment magnitudes 
 ///|
 test "grouped rectangle gaps and letterbox margins do not hit" {
   for horizontal in [false, true] {
-    let fig = @mathplotlib.figure(width=400, height=200)
+    let fig = @moonplot.figure(width=400, height=200)
     let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
     ax.grouped_bar(["Only"], [[3.0], [3.0]], horizontal~, width=0.8, gap=0.25)
     ax.legend([])
     let snapshot = fig.to_drawing()
     let first = snapshot.targets()[0]
     let second = snapshot.targets()[1]
-    guard first.shape is @mathplotlib.HitShape::Rectangle(x0, y0, w0, h0) else {
+    guard first.shape is @moonplot.HitShape::Rectangle(x0, y0, w0, h0) else {
       fail("expected first rectangle")
     }
-    guard second.shape is @mathplotlib.HitShape::Rectangle(x1, y1, w1, h1) else {
+    guard second.shape is @moonplot.HitShape::Rectangle(x1, y1, w1, h1) else {
       fail("expected second rectangle")
     }
     let (gap_x, gap_y) = if horizontal {
@@ -186,7 +186,7 @@ test "grouped rectangle gaps and letterbox margins do not hit" {
 
 ///|
 test "bar dimensions options infinities and overflow fail before attaching artists" {
-  let cases : Array[(@mathplotlib.Figure) -> Unit raise @mathplotlib.DataError] = [
+  let cases : Array[(@moonplot.Figure) -> Unit raise @moonplot.DataError] = [
     fig => fig.grouped_bar(["A", "B"], [[1.0]]),
     fig => fig.grouped_bar(["A"], [[1.0], [2.0]], labels=["only"]),
     fig => fig.stacked_bar(["A"], [[1.0]], colors=["red", "blue"]),
@@ -199,7 +199,7 @@ test "bar dimensions options infinities and overflow fail before attaching artis
     fig => fig.grouped_bar(["A"], [[1.7e308]], baseline=1.7e308),
   ]
   for operation in cases {
-    let fig = @mathplotlib.figure()
+    let fig = @moonplot.figure()
     try operation(fig) catch {
       _ => ()
     } noraise {
@@ -214,7 +214,7 @@ test "bar dimensions options infinities and overflow fail before attaching artis
 
 ///|
 test "missing and zero segments keep original indices and do not advance a stack" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   fig.stacked_bar(["A", "B", "C"], [[2.0, 0.0 / 0.0, 0.0], [3.0, 4.0, -2.0]], labels=[
     "First", "Second",
   ])
@@ -231,7 +231,7 @@ test "missing and zero segments keep original indices and do not advance a stack
 
 ///|
 test "bar rebuilds preserve independent panels old snapshots labels colors and current values" {
-  let fig = @mathplotlib.figure(width=600, height=300)
+  let fig = @moonplot.figure(width=600, height=300)
   let axes = fig.subplots(1, 2)
   axes[0].grouped_bar(["Old"], [[2.0], [4.0]], labels=["Visible", "Hidden"], colors=[
     "red", "red",
@@ -267,7 +267,7 @@ test "bar rebuilds preserve independent panels old snapshots labels colors and c
 ///|
 test "grouped and stacked regions respect inverted axes clipping and SVG legend occlusion" {
   for horizontal in [false, true] {
-    let fig = @mathplotlib.figure(width=400, height=200)
+    let fig = @moonplot.figure(width=400, height=200)
     let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
     ax.stacked_bar(
       ["A"],
@@ -304,7 +304,7 @@ test "grouped and stacked regions respect inverted axes clipping and SVG legend 
     assert_eq(with_legend.svg(), fig.to_svg_checked())
     assert_eq(with_legend.hit_test(300.0, 24.0, radius=0.0), None)
   }
-  let empty = @mathplotlib.figure()
+  let empty = @moonplot.figure()
   empty.grouped_bar([], [])
   empty.stacked_bar([], [[]], labels=["Empty"])
   assert_eq(empty.artists().length(), 0)

@@ -1,8 +1,8 @@
 ///|
 test "facade polar and radar typed APIs keep source arrays unclosed and return polar observations" {
-  let figure = @mathplotlib.figure(width=400, height=300)
-  let panel : @mathplotlib.PolarAxes = figure.add_polar_axes(0.0, 0.0, 1.0, 1.0)
-  let direction : @mathplotlib.PolarDirection = Clockwise
+  let figure = @moonplot.figure(width=400, height=300)
+  let panel : @moonplot.PolarAxes = figure.add_polar_axes(0.0, 0.0, 1.0, 1.0)
+  let direction : @moonplot.PolarDirection = Clockwise
   panel.set_direction(direction)
   panel.set_theta_offset(1.5707963267948966)
   panel.set_radius_max(10.0)

@@ -2,7 +2,7 @@
 
 状态：**首个切片已实现，并于 2026-10-24 通过真实浏览器验收。**
 M2 v0.2.0 补齐资源隔离与独立源码版本包，历史验收见 [M2 记录](MILESTONE_M2.md)。
-当前组件位于统一模块 `Lampese/mathplotlib@0.2.1` 的 `rabbita` 子包，安装与发布状态见 [接入说明](PUBLISHING.md)。
+当前组件位于统一模块 `moonbit-community/moonplot@0.2.1` 的 `rabbita` 子包，安装与发布状态见 [接入说明](PUBLISHING.md)。
 用户所说的 Rabbit-TEA 在上游项目中已更名为 [Rabbita](https://github.com/moonbit-community/rabbita)。
 本片提供折线/散点的交互组件与双图应用；缩放、平移等后续能力仍属于 G2。
 
@@ -74,7 +74,7 @@ XML 读取后调用公开节点构造器，没有 `innerHTML` 或 Rabbita 私有
 
 ## 依赖与平台边界
 
-`rabbita/` 现在是统一模块中的 `Lampese/mathplotlib/rabbita` 包，建议显式别名 `@plot_dom`。
+`rabbita/` 现在是统一模块中的 `moonbit-community/moonplot/rabbita` 包，建议显式别名 `@plot_dom`。
 子包及 browser executable 通过 `supported_targets = "js"` 限定平台；
 核心 facade、Scene、Drawing 与 SVG renderer 不 import UI，公开模型中没有 UI 类型。
 

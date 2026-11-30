@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Lampese/mathplotlib/rabbita"
+package "moonbit-community/moonplot/rabbita"
 
 import {
-  "Lampese/mathplotlib/drawing",
+  "moonbit-community/moonplot/drawing",
   "moonbit-community/rabbita/cmd",
   "moonbit-community/rabbita/html",
   "moonbitlang/core/debug",

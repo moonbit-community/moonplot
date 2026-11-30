@@ -1,4 +1,4 @@
 import {
-  "Lampese/mathplotlib/core",
+  "moonbit-community/moonplot/core",
   "moonbitlang/core/math",
 }

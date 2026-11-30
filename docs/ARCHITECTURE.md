@@ -1,8 +1,8 @@
 # Source organization
 
 The root package is a small public facade in [`api.mbt`](../api.mbt).
-Applications import `Lampese/mathplotlib`; the plotting methods and default
-`@mathplotlib` alias remain unchanged. The 0.2.1 distribution combines static
+Applications import `moonbit-community/moonplot`; the plotting methods and default
+`@moonplot` alias remain unchanged. The 0.2.1 distribution combines static
 plotting and the browser component in one module; see [installation and path migration](PUBLISHING.md).
 
 This follows the [pdf-viewer package organization](https://github.com/moonbit-community/pdf-viewer/blob/master/docs/architecture.md):

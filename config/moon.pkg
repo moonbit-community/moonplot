@@ -1,6 +1,6 @@
 import {
-  "Lampese/mathplotlib/internal/date_epoch",
-  "Lampese/mathplotlib/core",
+  "moonbit-community/moonplot/internal/date_epoch",
+  "moonbit-community/moonplot/core",
   "moonbitlang/core/ref",
   "moonbitlang/core/bigint",
   "moonbitlang/core/debug",

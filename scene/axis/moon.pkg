@@ -1,10 +1,10 @@
 import {
-  "Lampese/mathplotlib/config",
-  "Lampese/mathplotlib/core",
-  "Lampese/mathplotlib/ticker/category",
-  "Lampese/mathplotlib/ticker/date",
-  "Lampese/mathplotlib/ticker",
-  "Lampese/mathplotlib/ticker/scale",
+  "moonbit-community/moonplot/config",
+  "moonbit-community/moonplot/core",
+  "moonbit-community/moonplot/ticker/category",
+  "moonbit-community/moonplot/ticker/date",
+  "moonbit-community/moonplot/ticker",
+  "moonbit-community/moonplot/ticker/scale",
   "moonbitlang/core/bigint",
   "moonbitlang/core/math",
 }

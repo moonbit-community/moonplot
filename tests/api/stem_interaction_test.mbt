@@ -1,6 +1,6 @@
 ///|
 test "facade horizontal Stem returns actual component identity original head and decreasing bottom band" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.set_x_limits(-2.0, 8.0)
   ax.set_y_limits(-2.0, 8.0)
@@ -26,7 +26,7 @@ test "facade horizontal Stem returns actual component identity original head and
       rod.value,
       rod.series,
     ),
-    (@mathplotlib.HitKind::Stem, 1, 1, -1.0, "heads"),
+    (@moonplot.HitKind::Stem, 1, 1, -1.0, "heads"),
   )
   assert_eq(
     (

@@ -97,8 +97,8 @@ fn update(model : Model, msg : Msg) -> Model {
 }
 
 ///|
-fn demo_figure() -> @mathplotlib.Figure raise {
-  let fig = @mathplotlib.figure(width=560, height=350)
+fn demo_figure() -> @moonplot.Figure raise {
+  let fig = @moonplot.figure(width=560, height=350)
   fig.set_x_limits(0.5, 5.5)
   fig.set_y_limits(0.0, 10.0)
   fig.grid(axis="y", color="#e9edf1", linewidth=0.7)
@@ -119,8 +119,8 @@ fn first_chart(model : Model) -> @drawing.Drawing raise {
   fig.set_x_label("Week")
   let shift = if model.version % 2 == 0 { 0.0 } else { 1.0 }
   let line = fig.plot_line(
-    @mathplotlib.LineData::Numeric([1.0, 2.0, 3.0, 4.0, 5.0]),
-    @mathplotlib.LineData::Numeric([2.0 + shift, 4.5, 3.25, 6.0 + shift, 5.5]),
+    @moonplot.LineData::Numeric([1.0, 2.0, 3.0, 4.0, 5.0]),
+    @moonplot.LineData::Numeric([2.0 + shift, 4.5, 3.25, 6.0 + shift, 5.5]),
     color="#4d79c7",
     label="Trend",
   )
@@ -128,11 +128,11 @@ fn first_chart(model : Model) -> @drawing.Drawing raise {
   line.set_linewidth(2.2)
   let points = if model.scatter_a {
     [
-      @mathplotlib.point(1.0, 2.2),
-      @mathplotlib.point(2.0, 4.1 + shift),
-      @mathplotlib.point(3.0, 3.7),
-      @mathplotlib.point(4.0, 5.4),
-      @mathplotlib.point(5.0, 6.2 + shift),
+      @moonplot.point(1.0, 2.2),
+      @moonplot.point(2.0, 4.1 + shift),
+      @moonplot.point(3.0, 3.7),
+      @moonplot.point(4.0, 5.4),
+      @moonplot.point(5.0, 6.2 + shift),
     ]
   } else {
     []
@@ -146,8 +146,8 @@ fn second_chart(model : Model) -> @drawing.Drawing raise {
   let fig = demo_figure()
   fig.set_x_label("Sample")
   let line = fig.plot_line(
-    @mathplotlib.LineData::Numeric([1.0, 2.0, 3.0, 4.0, 5.0]),
-    @mathplotlib.LineData::Numeric([7.0, 6.0, 8.0, 5.0, 6.5]),
+    @moonplot.LineData::Numeric([1.0, 2.0, 3.0, 4.0, 5.0]),
+    @moonplot.LineData::Numeric([7.0, 6.0, 8.0, 5.0, 6.5]),
     color="#398575",
     label="Reference",
   )

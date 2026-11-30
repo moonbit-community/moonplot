@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Lampese/mathplotlib/cmd/preview"
+package "moonbit-community/moonplot/cmd/preview"
 
 // Values
 
