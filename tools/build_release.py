@@ -70,12 +70,12 @@ def inspect_archive(path, required, core):
 def bundle_readme(version):
     return f"""# MoonPlot {version}
 
-This source release contains the actual Lampese/mathplotlib module package and a
+This source release contains the actual moonbit-community/moonplot module package and a
 consumer application. Static plotting and the JS-only rabbita subpackage are
 published together. For registry installation use:
 
 ```sh
-moon add Lampese/mathplotlib@{version}
+moon add moonbit-community/moonplot@{version}
 ```
 
 Install the MoonBit toolchain and a C compiler for native execution. From this
@@ -123,7 +123,7 @@ def main():
         raise RuntimeError("Commit the release sources first (or rehearse with --allow-dirty)")
     version = module_version(ROOT / "moon.mod")
     module_name = re.search(r'^name = "([^"]+)"', (ROOT / "moon.mod").read_text(), re.M)[1]
-    if module_name != "Lampese/mathplotlib":
+    if module_name != "moonbit-community/moonplot":
         raise RuntimeError("Unexpected publication module name")
     artifacts = output / "artifacts"
     artifacts.mkdir(exist_ok=True)
@@ -175,7 +175,7 @@ def main():
         "version": version,
         "source_commit": source_commit,
         "dirty_rehearsal": dirty,
-        "delivery": "Single-module source distribution for Lampese/mathplotlib",
+        "delivery": "Single-module source distribution for moonbit-community/moonplot",
         "verification": {"static_targets": ["wasm", "wasm-gc", "js", "native"], "dom": "real browser external consumer"},
         "artifacts": packages,
     }

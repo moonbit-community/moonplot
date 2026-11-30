@@ -2,16 +2,16 @@
 
 This document preserves detailed API examples and source compatibility notes.
 Start with the [project README](../README.md) for the current plotting workflow.
-Current module: `Lampese/mathplotlib@0.2.1`; install and publication status are in
-[the integration guide](PUBLISHING.md). The default plotting alias remains `@mathplotlib`.
+Current module: `moonbit-community/moonplot@0.2.1`; install and publication status are in
+[the integration guide](PUBLISHING.md). The default plotting alias remains `@moonplot`.
 
 ## Drawing 快照与 Rabbita 组件
 
 `let drawing = figure.to_drawing()` 在现有 checked 渲染中一起准备 SVG、画布尺寸和数据点命中坐标。
 `drawing.svg()` 是对应静态输出，`drawing.points()` 返回独立数组；修改图表后重新准备快照。
-根包导出 `Drawing` / `HitPoint`，快照与纯命中计算包为 `Lampese/mathplotlib/drawing`，不依赖 DOM。
+根包导出 `Drawing` / `HitPoint`，快照与纯命中计算包为 `moonbit-community/moonplot/drawing`，不依赖 DOM。
 
-同一 module 的 JS 子包 `Lampese/mathplotlib/rabbita`（别名 `@plot_dom`）提供
+同一 module 的 JS 子包 `moonbit-community/moonplot/rabbita`（别名 `@plot_dom`）提供
 `@plot_dom.view(drawing, id=..., on_event=...)`，返回 Rabbita `Html`，
 应用处理 `Hover`、`Click`、`ToggleSeries` 并管理状态。当前索引属于该帧，不是跨数据重排的持久 ID。
 完整可运行示例、导入与限制见 [adapter 指南](../rabbita/README.md)，
@@ -20,9 +20,9 @@ Current module: `Lampese/mathplotlib@0.2.1`; install and publication status are 
 ## 图例位置与单方向网格
 
 ```moonbit nocheck
-let fig = @mathplotlib.figure()
+let fig = @moonplot.figure()
 fig.plot([0.0, 1.0], [1.0, 2.0], label="Series A")
-fig.set_legend_position(@mathplotlib.LegendPosition::LowerLeft)
+fig.set_legend_position(@moonplot.LegendPosition::LowerLeft)
 fig.grid(axis="y")
 let svg = fig.to_svg_checked()
 ```
@@ -43,14 +43,14 @@ numeric data in `core`, figure and artist state in
 plotting API.
 
 ```moonbit nocheck
-let fig = @mathplotlib.figure(width=640, height=400)
+let fig = @moonplot.figure(width=640, height=400)
 fig.set_title("A MoonBit plot")
 fig.set_x_label("time")
 fig.set_y_label("value")
 fig.plot([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 0.5, 2.0])
 fig.scatter([
-  @mathplotlib.point(0.0, 0.0),
-  @mathplotlib.point(1.0, 1.0),
+  @moonplot.point(0.0, 0.0),
+  @moonplot.point(1.0, 1.0),
 ])
 let svg = fig.to_svg()
 ```
@@ -82,10 +82,10 @@ let moved = box.transformed(@transforms.translation(3.0, 4.0))
 
 ///|
 let curve = try! @transforms.cubic_bezier(
-  @mathplotlib.point(0.0, 0.0),
-  @mathplotlib.point(0.0, 1.0),
-  @mathplotlib.point(1.0, 1.0),
-  @mathplotlib.point(1.0, 0.0),
+  @moonplot.point(0.0, 0.0),
+  @moonplot.point(0.0, 1.0),
+  @moonplot.point(1.0, 1.0),
+  @moonplot.point(1.0, 0.0),
 )
 
 ///|
@@ -98,7 +98,7 @@ let data_to_display = @transforms.bbox_transform(
 )
 
 ///|
-let display_point = data_to_display.apply(@mathplotlib.point(5.0, 2.5))
+let display_point = data_to_display.apply(@moonplot.point(5.0, 2.5))
 ```
 
 日期可以按 Matplotlib 的日序自动格式化，也可以使用显式格式：
@@ -108,7 +108,7 @@ let dates = [
   try! @date.datetime(2024, 1, 1),
   try! @date.datetime(2024, 1, 2),
 ]
-let fig = @mathplotlib.figure(width=420, height=260)
+let fig = @moonplot.figure(width=420, height=260)
 try! fig.plot_date(dates, [1.0, 2.0])
 let svg = fig.to_svg()
 ```
@@ -482,7 +482,7 @@ epoch 接受 UTC ISO 年、年月或完整日期，完整日期可带 `T`/空格
 保留历史秒级 offset、时区缩写与 POSIX footer 未来规则；自动日期刻度、显式 locator、
 `RRule` 和 scene/pyplot/SVG 共用这些规则。`%z` 在需要时输出秒（例如 `+000921`），
 `%Z` 输出数据中的缩写（例如 `PMT`）。需要按名称查找时，可显式导入
-`Lampese/mathplotlib/ticker/date/tzdb`：
+`moonbit-community/moonplot/ticker/date/tzdb`：
 
 ```mbt nocheck
 ///|
@@ -1055,10 +1055,10 @@ try! axes[1].imshow_rgba_channels(
 ```mbt check
 ///|
 test "masked image example" {
-  let data = try! @mathplotlib.masked_matrix([[1.0, 1000.0, 2.0]], mask=[
+  let data = try! @moonplot.masked_matrix([[1.0, 1000.0, 2.0]], mask=[
     [false, true, false],
   ])
-  let fig = @mathplotlib.figure(width=280, height=180)
+  let fig = @moonplot.figure(width=280, height=180)
   try! fig.imshow_masked(data, cmap="gray")
   let _svg = fig.to_svg()
   assert_true(_svg.contains("<svg"))
@@ -1090,7 +1090,7 @@ try! axes[1].imshow_with_norm_and_colormap(
 SVG 轴上嵌入原始分辨率 PNG，其他过滤器按上述规则生成过滤后的图像：
 
 ```moonbit nocheck
-let matrix = try! @mathplotlib.figure(width=360, height=260)
+let matrix = try! @moonplot.figure(width=360, height=260)
 try! matrix.matshow(
   [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],
   interpolation="none",
@@ -1347,7 +1347,7 @@ D26 已验收命名 `AsinhLocator` 与最小 Asinh 坐标几何。两者显式�
 `linear_width` 独立于坐标变换，构造器默认请求 11 个采样点：
 
 ```moonbit nocheck
-let geometry = try! @mathplotlib.asinh_scale(linear_width=1.0)
+let geometry = try! @moonplot.asinh_scale(linear_width=1.0)
 let locator = @ticker.AsinhLocator::new(1.0)
 try! fig.set_x_scale(geometry)
 try! fig.set_x_locator(locator.as_locator())
@@ -1365,7 +1365,7 @@ D27 已验收命名 `LogitLocator` 与最小 Logit 几何。显式安装定位�
 ```moonbit nocheck
 let major = try! @ticker.LogitLocator::new()
 let minor = try! @ticker.LogitLocator::new(minor=true)
-try! fig.set_x_scale(try! @mathplotlib.logit_scale(nonpositive="mask"))
+try! fig.set_x_scale(try! @moonplot.logit_scale(nonpositive="mask"))
 try! fig.set_x_locator(major.as_locator())
 try! fig.axes().set_x_minor_locator(minor.as_minor_locator())
 ```
@@ -1489,8 +1489,8 @@ try! fig.set_x_named_formatter(formatter.as_base_formatter())
 隐藏标签和自定义函数。formatter 会复制自己的配置，日期轴和类别轴会拒绝 numeric formatter：
 
 ```moonbit nocheck
-try! fig.set_x_formatter(@mathplotlib.format_str_formatter("x=%+.2f"))
-try! fig.set_y_formatter(try! @mathplotlib.scalar_formatter())
+try! fig.set_x_formatter(@moonplot.format_str_formatter("x=%+.2f"))
+try! fig.set_y_formatter(try! @moonplot.scalar_formatter())
 ```
 
 Scalar formatter 选中的 offset 会在 SVG 轴边缘显示，并按 viewport 计算科学倍率和精度；
@@ -1551,10 +1551,10 @@ try! fig.arrow(0.0, 0.0, 1.0, 0.5, color="#1f77b4")
 无限直线可以用两个点定义，也可以用一个点和数据坐标斜率定义；SVG 后端会把它裁剪到当前坐标区域：
 
 ```moonbit nocheck
-try! fig.axline(@mathplotlib.point(0.0, 0.0), slope=1.0, color="#7f1d1d")
+try! fig.axline(@moonplot.point(0.0, 0.0), slope=1.0, color="#7f1d1d")
 try! fig.axline(
-  @mathplotlib.point(0.0, 1.0),
-  xy2=@mathplotlib.point(1.0, 0.0),
+  @moonplot.point(0.0, 1.0),
+  xy2=@moonplot.point(1.0, 0.0),
 )
 ```
 
@@ -1853,7 +1853,7 @@ let tri_bands = try! fig.tricontourf(xs, ys, triangles, [0.0, 1.0, 2.0], levels=
 非正数据点会被 SVG 后端跳过：
 
 ```moonbit nocheck
-let fig = @mathplotlib.figure(width=420, height=260)
+let fig = @moonplot.figure(width=420, height=260)
 try! fig.loglog([1.0, 10.0, 100.0], [1.0, 10.0, 100.0])
 let svg = fig.to_svg()
 ```
@@ -1868,7 +1868,7 @@ try! fig.plot([-100.0, -1.0, 0.0, 1.0, 100.0], [-100.0, -1.0, 0.0, 1.0, 100.0])
 类别数据会按首次出现顺序转换为轴位置，重复类别保持相同位置，并沿用现有 SVG 刻度渲染：
 
 ```moonbit nocheck
-let fig = @mathplotlib.figure(width=420, height=260)
+let fig = @moonplot.figure(width=420, height=260)
 fig.plot_category(["低", "高", "低"], [1.0, 3.0, 2.0])
 let svg = fig.to_svg()
 ```
@@ -1992,12 +1992,12 @@ setter 复制输入并延迟转换，原始 getter 借用保存的数组；处�
 两代视图。单坐标 getter 只检查自身的失效标志。
 
 ```moonbit nocheck
-let fig = @mathplotlib.figure()
+let fig = @moonplot.figure()
 let line = fig.plot_line(
-  @mathplotlib.LineData::Numeric([0.0, 1.0]),
-  @mathplotlib.LineData::Numeric([2.0, 3.0]),
+  @moonplot.LineData::Numeric([0.0, 1.0]),
+  @moonplot.LineData::Numeric([2.0, 3.0]),
 )
-line.set_ydata(@mathplotlib.LineData::Numeric([4.0, 6.0]))
+line.set_ydata(@moonplot.LineData::Numeric([4.0, 6.0]))
 fig.axes().relim_checked()
 fig.axes().autoscale_view()
 let svg = fig.to_svg_checked()

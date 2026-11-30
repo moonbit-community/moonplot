@@ -25,7 +25,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     version = module_version(ROOT / "moon.mod")
-    module = "Lampese/mathplotlib"
+    module = "moonbit-community/moonplot"
     with urllib.request.urlopen("https://mooncakes.io/api/v0/manifest/" + module, timeout=30) as response:
         manifest = json.load(response)
     if manifest["module"] != module or manifest["version"] != version or manifest.get("yanked"):
@@ -57,7 +57,7 @@ def main():
         dependency = example / ".mooncakes" / module
         assert dependency.is_dir()
         assert not dependency.resolve().is_relative_to(ROOT)
-        assert re.search(r'^name = "Lampese/mathplotlib"', (dependency / "moon.mod").read_text(), re.M)
+        assert re.search(r'^name = "moonbit-community/moonplot"', (dependency / "moon.mod").read_text(), re.M)
         assert module_version(dependency / "moon.mod") == version
         # Check every installed archive file, not only the declared version.
         files = []

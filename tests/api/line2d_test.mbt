@@ -1,12 +1,12 @@
 ///|
 test "public Line handle reexports preserve late data and retained views through SVG" {
-  let fig = @mathplotlib.figure(width=200, height=200)
+  let fig = @moonplot.figure(width=200, height=200)
   let axes = fig.axes()
   axes.set_x_limits(0.0, 2.0)
   axes.set_y_limits(0.0, 10.0)
-  let line : @mathplotlib.Line2D = fig.plot_line(
-    @mathplotlib.LineData::Numeric([0.0, 1.0]),
-    @mathplotlib.LineData::Numeric([0.0, 10.0]),
+  let line : @moonplot.Line2D = fig.plot_line(
+    @moonplot.LineData::Numeric([0.0, 1.0]),
+    @moonplot.LineData::Numeric([0.0, 10.0]),
     color="#123456",
     label="mutable line",
   )
@@ -15,12 +15,12 @@ test "public Line handle reexports preserve late data and retained views through
   assert_true(!line.stale())
   let incoming = [10.0, 0.0]
   line.set_data(
-    @mathplotlib.LineData::Numeric([0.0, 2.0]),
-    @mathplotlib.LineData::Numeric(incoming),
+    @moonplot.LineData::Numeric([0.0, 2.0]),
+    @moonplot.LineData::Numeric(incoming),
   )
   incoming[0] = -100.0
   let (_, original_y) = line.get_data()
-  guard original_y is @mathplotlib.LineData::Numeric(stored_y) else {
+  guard original_y is @moonplot.LineData::Numeric(stored_y) else {
     fail("expected Numeric data")
   }
   assert_eq(stored_y, [10.0, 0.0])

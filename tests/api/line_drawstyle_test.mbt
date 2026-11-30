@@ -1,9 +1,9 @@
 ///|
 test "root drawstyle borrows path geometry while data queries retain unexpanded generations" {
-  let axes = @mathplotlib.figure().axes()
+  let axes = @moonplot.figure().axes()
   let line = axes.plot_line(
-    @mathplotlib.LineData::Numeric([0.0, 1.0]),
-    @mathplotlib.LineData::Numeric([2.0, 3.0]),
+    @moonplot.LineData::Numeric([0.0, 1.0]),
+    @moonplot.LineData::Numeric([2.0, 3.0]),
   )
   line.set_color("tab:blue")
   line.set_alpha(Some(0.5))
@@ -29,7 +29,7 @@ test "root drawstyle borrows path geometry while data queries retain unexpanded 
   assert_true(physical_equal(line.path_values_checked(), stepped))
   assert_eq(line.path_values_checked().get(1), -50.0)
   try line.set_drawstyle("Steps") catch {
-    @mathplotlib.DataError::InvalidTicks(message~) =>
+    @moonplot.DataError::InvalidTicks(message~) =>
       assert_eq(
         message, "ValueError: 'Steps' is not a valid value for drawstyle. Supported values are 'default', 'steps-mid', 'steps-pre', 'steps-post', 'steps'",
       )

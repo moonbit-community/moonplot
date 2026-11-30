@@ -1,8 +1,8 @@
 import {
-  "Lampese/mathplotlib/scene",
-  "Lampese/mathplotlib" @plot,
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/rabbita" @plot_dom,
+  "moonbit-community/moonplot/scene",
+  "moonbit-community/moonplot" @plot,
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/rabbita" @plot_dom,
   "moonbit-community/rabbita",
   "moonbit-community/rabbita/html",
 }

@@ -8,7 +8,7 @@ fn main raise {
   let second = [
     6.0, 9.0, 10.0, 14.0, 17.0, 19.0, 23.0, 22.0, 28.0, 31.0, 33.0, 39.0,
   ]
-  let fig = @mathplotlib.figure(width=880, height=460)
+  let fig = @moonplot.figure(width=880, height=460)
   fig.set_title("Two series (sample data)")
   fig.set_x_label("Week")
   fig.set_y_label("Tasks")
@@ -24,11 +24,11 @@ fn main raise {
   fig.plot(xs, first, color="#2563eb", label="Series A")
   fig.plot(xs, second, color="#f97316", label="Series B")
   fig.scatter(
-    xs.map(x => @mathplotlib.point(x, first[x.to_int() - 1])),
+    xs.map(x => @moonplot.point(x, first[x.to_int() - 1])),
     color="#2563eb",
   )
   fig.scatter(
-    xs.map(x => @mathplotlib.point(x, second[x.to_int() - 1])),
+    xs.map(x => @moonplot.point(x, second[x.to_int() - 1])),
     color="#f97316",
   )
   fig.legend(fig.legend_entries())

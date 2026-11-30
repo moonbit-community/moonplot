@@ -1,14 +1,14 @@
 ///|
 test "automatic Logit bars spanning both boundaries retain a finite viewport" {
   for horizontal in [false, true] {
-    let fig = @mathplotlib.figure(width=400, height=200)
+    let fig = @moonplot.figure(width=400, height=200)
     let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
     ax.grouped_bar(["A"], [[1.0]], horizontal~)
     ax.legend([])
     if horizontal {
-      ax.set_x_scale(@mathplotlib.logit_scale())
+      ax.set_x_scale(@moonplot.logit_scale())
     } else {
-      ax.set_y_scale(@mathplotlib.logit_scale())
+      ax.set_y_scale(@moonplot.logit_scale())
     }
     let frame = fig.to_drawing()
     assert_eq(frame.targets().length(), 1)
@@ -29,14 +29,14 @@ test "automatic Logit bars spanning both boundaries retain a finite viewport" {
 test "automatic Logit signed bars handle endpoint-only ranges in either orientation" {
   for horizontal in [false, true] {
     for (baseline, value) in [(-1.0, 3.0), (2.0, -3.0)] {
-      let fig = @mathplotlib.figure(width=400, height=200)
+      let fig = @moonplot.figure(width=400, height=200)
       let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
       ax.stacked_bar(["A"], [[value]], baseline~, horizontal~, labels=["Area"])
       ax.legend([])
       if horizontal {
-        ax.set_x_scale(@mathplotlib.logit_scale())
+        ax.set_x_scale(@moonplot.logit_scale())
       } else {
-        ax.set_y_scale(@mathplotlib.logit_scale())
+        ax.set_y_scale(@moonplot.logit_scale())
       }
       let frame = fig.to_drawing()
       assert_eq(frame.targets().length(), 1)
@@ -59,28 +59,28 @@ test "automatic Logit signed bars handle endpoint-only ranges in either orientat
 
 ///|
 test "Logit default minimum fallback preserves raw cache numeric scales and explicit overrides" {
-  let fig = @mathplotlib.figure()
+  let fig = @moonplot.figure()
   let ax = fig.axes()
   ax.grouped_bar(["A"], [[1.0]])
   let axis = ax.y_axis()
   assert_eq(ax.data_minpos(horizontal=false), 1.0)
   assert_eq(axis.get_minpos(), 1.0)
-  ax.set_y_scale(@mathplotlib.logit_scale())
+  ax.set_y_scale(@moonplot.logit_scale())
   assert_eq(axis.get_minpos(), 1.0e-7)
-  ax.set_y_scale(@mathplotlib.log_scale())
+  ax.set_y_scale(@moonplot.log_scale())
   assert_eq(axis.get_minpos(), 1.0)
-  ax.set_y_scale(@mathplotlib.linear_scale())
+  ax.set_y_scale(@moonplot.linear_scale())
   assert_eq(axis.get_minpos(), 1.0)
-  ax.set_y_scale(@mathplotlib.logit_scale())
+  ax.set_y_scale(@moonplot.logit_scale())
   axis.bind_minpos(() => 2.0)
   assert_eq(axis.get_minpos(), 2.0)
   axis.bind_minpos(() => {
-    raise @mathplotlib.DataError::InvalidTicks(
+    raise @moonplot.DataError::InvalidTicks(
       message="explicit minimum failed",
     )
   })
   try axis.get_minpos() catch {
-    @mathplotlib.DataError::InvalidTicks(message~) =>
+    @moonplot.DataError::InvalidTicks(message~) =>
       assert_eq(message, "explicit minimum failed")
     _ => fail("expected the caller error")
   } noraise {
@@ -92,14 +92,14 @@ test "Logit default minimum fallback preserves raw cache numeric scales and expl
 ///|
 test "legacy ordinary bars no longer fail Logit automatic view construction at endpoint one" {
   for horizontal in [false, true] {
-    let fig = @mathplotlib.figure(width=400, height=200)
+    let fig = @moonplot.figure(width=400, height=200)
     let ax = fig.axes()
     if horizontal {
       ax.barh([0.0], [1.0])
-      ax.set_x_scale(@mathplotlib.logit_scale())
+      ax.set_x_scale(@moonplot.logit_scale())
     } else {
-      ax.bar([@mathplotlib.point(0.0, 1.0)])
-      ax.set_y_scale(@mathplotlib.logit_scale())
+      ax.bar([@moonplot.point(0.0, 1.0)])
+      ax.set_y_scale(@moonplot.logit_scale())
     }
     let document = fig.to_svg_checked()
     let view = if horizontal {

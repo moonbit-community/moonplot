@@ -9,9 +9,9 @@
 //   "moonbitlang/x@0.4.6",
 // }
 
-name = "Lampese/mathplotlib"
+name = "moonbit-community/moonplot"
 
-version = "0.18.0"
+version = "0.19.0"
 
 readme = "README.mbt.md"
 

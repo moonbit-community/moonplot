@@ -1,6 +1,6 @@
 ///|
 test "facade violin data is immutable typed summary and original KDE sampling" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let stats = fig.violinplot(
     [[1.0, 2.0, 3.0, 4.0, 8.0]],
     points=5,
@@ -10,9 +10,9 @@ test "facade violin data is immutable typed summary and original KDE sampling" {
   )
   let frame = fig.to_drawing()
   assert_eq(frame.svg(), fig.to_svg_checked())
-  let info : @mathplotlib.ViolinInfo = frame.targets()[0].info.violin.unwrap()
-  let part : @mathplotlib.ViolinPart = info.part
-  guard part is @mathplotlib.ViolinPart::Body(index, coordinate, density) else {
+  let info : @moonplot.ViolinInfo = frame.targets()[0].info.violin.unwrap()
+  let part : @moonplot.ViolinPart = info.part
+  guard part is @moonplot.ViolinPart::Body(index, coordinate, density) else {
     fail("expected original KDE sample")
   }
   assert_eq(

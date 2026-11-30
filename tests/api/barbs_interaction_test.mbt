@@ -1,6 +1,6 @@
 ///|
 test "facade Barbs middle pivot returns original input anchor and vector on actual components" {
-  let fig = @mathplotlib.figure(width=400, height=280)
+  let fig = @moonplot.figure(width=400, height=280)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.set_x_limits(0.0, 14.0)
   ax.set_y_limits(0.0, 14.0)
@@ -28,7 +28,7 @@ test "facade Barbs middle pivot returns original input anchor and vector on actu
       )
       .unwrap()
     let info = frame.hit_info(selected).unwrap()
-    let vector : @mathplotlib.VectorInfo = info.vector.unwrap()
+    let vector : @moonplot.VectorInfo = info.vector.unwrap()
     let expected = if info.point.point_index == 0 {
       (5.0, 3.0, 6.5, 0.0)
     } else {
@@ -36,7 +36,7 @@ test "facade Barbs middle pivot returns original input anchor and vector on actu
     }
     assert_eq(
       (info.kind, info.series, info.value),
-      (@mathplotlib.HitKind::Barbs, "wind", vector.v),
+      (@moonplot.HitKind::Barbs, "wind", vector.v),
     )
     assert_eq(
       (info.point.data_x, info.point.data_y, vector.u, vector.v),

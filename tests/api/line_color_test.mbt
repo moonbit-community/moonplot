@@ -1,22 +1,22 @@
 ///|
 test "root Line color preserves raw snapshots without consuming colors or pending data" {
-  let fig = @mathplotlib.figure()
+  let fig = @moonplot.figure()
   let axes = fig.axes()
   axes.set_color_cycle(["#112233", "#445566"])
-  let line : @mathplotlib.Line2D = fig.plot_line(
-    @mathplotlib.LineData::Numeric([0.0, 1.0]),
-    @mathplotlib.LineData::Numeric([2.0, 3.0]),
+  let line : @moonplot.Line2D = fig.plot_line(
+    @moonplot.LineData::Numeric([0.0, 1.0]),
+    @moonplot.LineData::Numeric([2.0, 3.0]),
   )
   assert_eq(line.get_color(), "#112233")
-  guard axes.artists()[0] is @mathplotlib.Artist::Line(_, initial_style) else {
+  guard axes.artists()[0] is @moonplot.Artist::Line(_, initial_style) else {
     fail("expected the initial Line appearance")
   }
   let previous = line.xy_values_checked()
-  line.set_ydata(@mathplotlib.LineData::Numeric([4.0, 5.0, 6.0]))
+  line.set_ydata(@moonplot.LineData::Numeric([4.0, 5.0, 6.0]))
   line.set_linewidth(4.25)
   line.set_color("TAB:BLUE")
   assert_eq(line.get_color(), "TAB:BLUE")
-  guard axes.artists()[0] is @mathplotlib.Artist::Line(points, current_style) else {
+  guard axes.artists()[0] is @moonplot.Artist::Line(points, current_style) else {
     fail("expected the raw current Line appearance")
   }
   assert_eq(current_style.color(), "TAB:BLUE")
@@ -27,7 +27,7 @@ test "root Line color preserves raw snapshots without consuming colors or pendin
   assert_eq(previous.to_array(), [0.0, 2.0, 1.0, 3.0])
   assert_eq(axes.data_limits(horizontal=false).upper(), 3.0)
   try line.set_color("") catch {
-    @mathplotlib.DataError::InvalidTicks(message~) =>
+    @moonplot.DataError::InvalidTicks(message~) =>
       assert_true(message.contains("'' is not a valid value for color"))
     _ => fail("expected the original color validation error")
   } noraise {
@@ -35,12 +35,12 @@ test "root Line color preserves raw snapshots without consuming colors or pendin
   }
   assert_eq(line.get_color(), "TAB:BLUE")
   let next = axes.plot_line(
-    @mathplotlib.LineData::Numeric([0.0, 1.0]),
-    @mathplotlib.LineData::Numeric([1.0, 0.0]),
+    @moonplot.LineData::Numeric([0.0, 1.0]),
+    @moonplot.LineData::Numeric([1.0, 0.0]),
   )
   assert_eq(next.get_color(), "#445566")
   assert_eq(previous.to_array(), [0.0, 2.0, 1.0, 3.0])
-  line.set_ydata(@mathplotlib.LineData::Numeric([4.0, 5.0]))
+  line.set_ydata(@moonplot.LineData::Numeric([4.0, 5.0]))
   assert_eq(line.y_values_checked().to_array(), [4.0, 5.0])
   assert_eq(current_style.color(), "TAB:BLUE")
   line.set_color("none")

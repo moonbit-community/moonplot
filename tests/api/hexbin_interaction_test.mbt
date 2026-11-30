@@ -1,6 +1,6 @@
 ///|
 test "facade hexbin metadata exposes original center count reduction and returned bin index" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let result = try! fig.hexbin(
     [0.1, 0.1, 0.1],
     [0.1, 0.1, 0.1],
@@ -13,9 +13,9 @@ test "facade hexbin metadata exposes original center count reduction and returne
   )
   let frame = try! fig.to_drawing()
   let target = frame.targets()[0]
-  let bin : @mathplotlib.HexbinInfo = target.info.hexbin.unwrap()
-  let reduction : @mathplotlib.HexbinReduction = bin.reduction
-  assert_eq(reduction, @mathplotlib.HexbinReduction::Sum)
+  let bin : @moonplot.HexbinInfo = target.info.hexbin.unwrap()
+  let reduction : @moonplot.HexbinReduction = bin.reduction
+  assert_eq(reduction, @moonplot.HexbinReduction::Sum)
   assert_eq((bin.row, bin.column, bin.count), (0, 0, 3))
   assert_eq((target.info.value, target.info.series), (9.0, "Totals"))
   assert_eq(

@@ -1,6 +1,6 @@
 ///|
 test "facade step semantics identify original samples through real plateau and jump hits" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.set_x_limits(0.0, 5.0)
   ax.set_y_limits(0.0, 10.0)
@@ -12,6 +12,6 @@ test "facade step semantics identify original samples through real plateau and j
     .unwrap()
   assert_eq(
     (info.kind, info.point.point_index, info.value, info.interval),
-    (@mathplotlib.HitKind::Step, 0, 2.0, Some((0.0, 2.0))),
+    (@moonplot.HitKind::Step, 0, 2.0, Some((0.0, 2.0))),
   )
 }

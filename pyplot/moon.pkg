@@ -1,18 +1,18 @@
 import {
-  "Lampese/mathplotlib/config",
-  "Lampese/mathplotlib/core",
-  "Lampese/mathplotlib/core/colors",
-  "Lampese/mathplotlib/scene/boxplot",
-  "Lampese/mathplotlib/scene",
-  "Lampese/mathplotlib/scene/colorbar",
-  "Lampese/mathplotlib/scene/gridspec",
-  "Lampese/mathplotlib/ticker/scale",
-  "Lampese/mathplotlib/ticker",
-  "Lampese/mathplotlib/ticker/date",
-  "Lampese/mathplotlib/transforms",
+  "moonbit-community/moonplot/config",
+  "moonbit-community/moonplot/core",
+  "moonbit-community/moonplot/core/colors",
+  "moonbit-community/moonplot/scene/boxplot",
+  "moonbit-community/moonplot/scene",
+  "moonbit-community/moonplot/scene/colorbar",
+  "moonbit-community/moonplot/scene/gridspec",
+  "moonbit-community/moonplot/ticker/scale",
+  "moonbit-community/moonplot/ticker",
+  "moonbit-community/moonplot/ticker/date",
+  "moonbit-community/moonplot/transforms",
   "moonbitlang/core/ref",
 }
 
 import {
-  "Lampese/mathplotlib/ticker/date/tzdb",
+  "moonbit-community/moonplot/ticker/date/tzdb",
 } for "test"

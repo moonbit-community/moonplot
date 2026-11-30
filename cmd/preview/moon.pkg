@@ -1,5 +1,5 @@
 import {
-  "Lampese/mathplotlib",
+  "moonbit-community/moonplot",
 }
 
 pkgtype(kind: "executable")

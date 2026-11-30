@@ -5,7 +5,7 @@ imports only public APIs from the versioned module and its JS subpackage. Its `m
 path dependency, and this directory deliberately has no `moon.work`.
 
 The bundle provides an explicit workspace with exactly `library` and `example` as members. The library directory comes from the
-actual `Lampese/mathplotlib` module archive. The same consumer is also tested
+actual `moonbit-community/moonplot` module archive. The same consumer is also tested
 without a workspace by installing the module from Mooncakes.
 
 Run these commands **from the unpacked bundle root**:

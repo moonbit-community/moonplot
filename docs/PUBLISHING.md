@@ -1,6 +1,8 @@
 # 安装与发布
 
-当前分发为 **`Lampese/mathplotlib@0.18.0`**，新增[极坐标柱形／玫瑰图](POLAR.md)：
+当前分发为 **`moonbit-community/moonplot@0.19.0`**（原模块路径 `Lampese/mathplotlib` 迁至社区命名空间，并包含 Rabbita 深色模式主题 token 与 MoonBit 1.0 工具链兼容更新）。
+
+此前 0.18.0（`Lampese/mathplotlib@0.18.0`）新增[极坐标柱形／玫瑰图](POLAR.md)：
 显式弧度角宽、真实填充扇形／完整圆、整片hover/click与原始角度和半径提示。
 已实际发布Mooncakes与[GitHub v0.18.0](https://github.com/moonbit-community/moonplot/releases/tag/v0.18.0)；
 全新registry安装源逐一同正式ZIP，四目标静态/Chrome63及四附件完整下载核验通过。
@@ -28,20 +30,20 @@ GitHub [v0.2.0](https://github.com/moonbit-community/moonplot/releases/tag/v0.2.
 在应用的模块目录运行：
 
 ```sh
-moon add Lampese/mathplotlib@0.18.0
+moon add moonbit-community/moonplot@0.19.0
 ```
 
 静态出图只需在对应 executable 的 `moon.pkg` 导入根包：
 
 ```moonbit nocheck
 import {
-  "Lampese/mathplotlib",
+  "moonbit-community/moonplot",
 }
 ```
 
 ```moonbit nocheck
 fn main raise {
-  let fig = @mathplotlib.figure(width=640, height=400)
+  let fig = @moonplot.figure(width=640, height=400)
   fig.set_title("Measurements")
   fig.plot([1.0, 2.0, 3.0], [2.0, 5.0, 4.0])
   println(fig.to_svg_checked())
@@ -70,9 +72,9 @@ Moon 不允许应用仅凭传递依赖直接导入框架。随后在 `moon.pkg` 
 
 ```moonbit nocheck
 import {
-  "Lampese/mathplotlib",
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/rabbita" @plot_dom,
+  "moonbit-community/moonplot",
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/rabbita" @plot_dom,
   "moonbit-community/rabbita",
   "moonbit-community/rabbita/html",
 }

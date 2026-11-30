@@ -1,6 +1,6 @@
 ///|
 test "facade Quiver exposes typed original components and indices for actual arrow parts" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.set_x_limits(0.0, 5.0)
   ax.set_y_limits(0.0, 5.0)
@@ -18,7 +18,7 @@ test "facade Quiver exposes typed original components and indices for actual arr
     0, 0, 0, 2, 2, 2,
   ])
   for target in frame.targets() {
-    for mode in [@mathplotlib.HitMode::Nearest, XNearest] {
+    for mode in [@moonplot.HitMode::Nearest, XNearest] {
       let point = frame
         .hit_test(
           target.info.point.screen_x,
@@ -28,7 +28,7 @@ test "facade Quiver exposes typed original components and indices for actual arr
         )
         .unwrap()
       let info = frame.hit_info(point).unwrap()
-      let vector : @mathplotlib.VectorInfo = info.vector.unwrap()
+      let vector : @moonplot.VectorInfo = info.vector.unwrap()
       let expected = if point.point_index == 0 {
         (1.0, 1.0, 2.0, 1.0)
       } else {
@@ -37,7 +37,7 @@ test "facade Quiver exposes typed original components and indices for actual arr
       assert_eq((point.data_x, point.data_y, vector.u, vector.v), expected)
       assert_eq(
         (info.kind, point.artist_index, info.value, info.series),
-        (@mathplotlib.HitKind::Quiver, 0, vector.v, "velocity"),
+        (@moonplot.HitKind::Quiver, 0, vector.v, "velocity"),
       )
     }
   }

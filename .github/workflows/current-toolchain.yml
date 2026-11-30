@@ -1,0 +1,26 @@
+name: Current MoonBit toolchain
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit nightly
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- nightly
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Validate module
+        run: |
+          moon version --all
+          moon update
+          moon check --target wasm
+          moon check rabbita --target js
+          moon test tests/api --target wasm --release
+          moon test rabbita --target js --release
+          moon package --list

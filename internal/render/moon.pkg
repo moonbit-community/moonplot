@@ -1,10 +1,10 @@
 import {
-  "Lampese/mathplotlib/core",
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/core/colors",
-  "Lampese/mathplotlib/scene/axis",
-  "Lampese/mathplotlib/scene/boxplot",
-  "Lampese/mathplotlib/scene/colorbar",
-  "Lampese/mathplotlib/scene/gridspec",
-  "Lampese/mathplotlib/ticker",
+  "moonbit-community/moonplot/core",
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/core/colors",
+  "moonbit-community/moonplot/scene/axis",
+  "moonbit-community/moonplot/scene/boxplot",
+  "moonbit-community/moonplot/scene/colorbar",
+  "moonbit-community/moonplot/scene/gridspec",
+  "moonbit-community/moonplot/ticker",
 }

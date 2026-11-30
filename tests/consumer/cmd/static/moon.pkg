@@ -1,7 +1,7 @@
 import {
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/scene",
-  "Lampese/mathplotlib" @plot,
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/scene",
+  "moonbit-community/moonplot" @plot,
 }
 
 pkgtype(kind: "executable")

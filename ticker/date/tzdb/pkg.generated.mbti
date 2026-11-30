@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Lampese/mathplotlib/ticker/date/tzdb"
+package "moonbit-community/moonplot/ticker/date/tzdb"
 
 import {
-  "Lampese/mathplotlib/ticker/date",
+  "moonbit-community/moonplot/ticker/date",
 }
 
 // Values

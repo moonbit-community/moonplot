@@ -1,6 +1,6 @@
 ///|
 test "facade ECDF callbacks reference compressed returned slots with exact complementary probability" {
-  let fig = @mathplotlib.figure(width=400, height=200)
+  let fig = @moonplot.figure(width=400, height=200)
   let ax = fig.add_axes(0.0, 0.0, 1.0, 1.0)
   ax.set_x_limits(0.0, 1.0)
   ax.set_y_limits(0.0, 5.0)
@@ -27,7 +27,7 @@ test "facade ECDF callbacks reference compressed returned slots with exact compl
       info.interval,
     ),
     (
-      @mathplotlib.HitKind::Ecdf,
+      @moonplot.HitKind::Ecdf,
       1,
       result.values()[1],
       Some(result.probabilities()[1]),

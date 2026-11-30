@@ -1,7 +1,7 @@
 ///|
 test "facade polar bar requires angular width and exposes raw Bar data with no container or extra semantic values" {
-  let figure = @mathplotlib.figure(width=400, height=240)
-  let panel : @mathplotlib.PolarAxes = figure.add_polar_axes(0.0, 0.0, 1.0, 1.0)
+  let figure = @moonplot.figure(width=400, height=240)
+  let panel : @moonplot.PolarAxes = figure.add_polar_axes(0.0, 0.0, 1.0, 1.0)
   panel.set_radius_max(1.0)
   panel.bar([0.0, 1.0], [1.2, 0.0], width=0.5, label="Rose")
   guard figure.artists()[0] is Bar(points, _) else { fail("Bar") }

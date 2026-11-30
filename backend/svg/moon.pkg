@@ -1,24 +1,24 @@
 import {
   "Milky2018/xml",
-  "Lampese/mathplotlib/core",
-  "Lampese/mathplotlib/core/colors",
-  "Lampese/mathplotlib/drawing",
-  "Lampese/mathplotlib/scene/axis",
-  "Lampese/mathplotlib/scene/boxplot",
-  "Lampese/mathplotlib/scene/colorbar",
-  "Lampese/mathplotlib/internal/render",
-  "Lampese/mathplotlib/internal/png",
-  "Lampese/mathplotlib/ticker/scale" @ticker_scale,
-  "Lampese/mathplotlib/ticker",
+  "moonbit-community/moonplot/core",
+  "moonbit-community/moonplot/core/colors",
+  "moonbit-community/moonplot/drawing",
+  "moonbit-community/moonplot/scene/axis",
+  "moonbit-community/moonplot/scene/boxplot",
+  "moonbit-community/moonplot/scene/colorbar",
+  "moonbit-community/moonplot/internal/render",
+  "moonbit-community/moonplot/internal/png",
+  "moonbit-community/moonplot/ticker/scale" @ticker_scale,
+  "moonbit-community/moonplot/ticker",
   "moonbitlang/core/buffer",
   "moonbitlang/core/math",
 }
 
 import {
-  "Lampese/mathplotlib/scene/axis",
+  "moonbit-community/moonplot/scene/axis",
 } for "test"
 
 import {
-  "Lampese/mathplotlib/ticker",
-  "Lampese/mathplotlib/config",
+  "moonbit-community/moonplot/ticker",
+  "moonbit-community/moonplot/config",
 } for "wbtest"

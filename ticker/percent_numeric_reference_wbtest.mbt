@@ -41531,7 +41531,7 @@ test "Percent complete source numeric 1803 format" {
   @config.set_text_usetex(false)
   let state : PercentFormatterState = {
     xmax: PercentXMax::Number(100.0),
-    decimals: PercentDecimals::Text(" 2 "),
+    decimals: PercentDecimals::Text("\u{2028}2\u{2028}"),
     symbol: Some("%"),
     is_latex: false,
   }
@@ -41552,7 +41552,7 @@ test "Percent complete source numeric 1804 format" {
   @config.set_text_usetex(false)
   let state : PercentFormatterState = {
     xmax: PercentXMax::Number(100.0),
-    decimals: PercentDecimals::Text(" 2 "),
+    decimals: PercentDecimals::Text("\u{2029}2\u{2029}"),
     symbol: Some("%"),
     is_latex: false,
   }
@@ -42182,7 +42182,7 @@ test "Percent complete source numeric 1834 format" {
   @config.set_text_usetex(false)
   let state : PercentFormatterState = {
     xmax: PercentXMax::Number(100.0),
-    decimals: PercentDecimals::Text(" 2 "),
+    decimals: PercentDecimals::Text("\u{2028}2\u{2028}"),
     symbol: Some("%"),
     is_latex: false,
   }
@@ -42203,7 +42203,7 @@ test "Percent complete source numeric 1835 format" {
   @config.set_text_usetex(false)
   let state : PercentFormatterState = {
     xmax: PercentXMax::Number(100.0),
-    decimals: PercentDecimals::Text(" 2 "),
+    decimals: PercentDecimals::Text("\u{2029}2\u{2029}"),
     symbol: Some("%"),
     is_latex: false,
   }

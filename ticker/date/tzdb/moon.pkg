@@ -1,7 +1,7 @@
 import {
-  "Lampese/mathplotlib/ticker/date",
+  "moonbit-community/moonplot/ticker/date",
 }
 
 import {
-  "Lampese/mathplotlib/config",
+  "moonbit-community/moonplot/config",
 } for "test"
