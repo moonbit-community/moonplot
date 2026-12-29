@@ -1,0 +1,594 @@
+----
+import {
+  "moonbitlang/core/archive/zip",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+fn parse_mod_field(text : String, field : String) -> String raise {
+  let prefix = "\{field} = \""
+  for line_view in text.split("\n") {
+    let line = line_view.trim_end(chars="\r").to_owned()
+    if line.has_prefix(prefix) {
+      let rest = line.unsafe_substring(start=prefix.length(), end=line.length())
+      match rest.find("\"") {
+        Some(idx) => return rest.unsafe_substring(start=0, end=idx)
+        None => ()
+      }
+    }
+  }
+  fail("Missing \{field} in moon.mod")
+}
+
+///|
+fn verify_svg_output(data : Bytes, label : String) -> Unit raise {
+  let text = @utf8.decode(data)
+  let trimmed = text.trim().to_owned()
+  let mut body = trimmed
+  if body.has_prefix("<?xml") {
+    match body.find("?>") {
+      Some(idx) =>
+        body = body
+          .unsafe_substring(start=idx + 2, end=body.length())
+          .trim()
+          .to_owned()
+      None => fail("\{label} produced malformed XML declaration")
+    }
+  }
+  if !body.has_prefix("<svg") {
+    fail("\{label} did not produce SVG")
+  }
+  let end_tag_idx = match body.find(">") {
+    Some(idx) => idx
+    None => fail("\{label} produced unclosed <svg> tag")
+  }
+  let open_tag = body.unsafe_substring(start=0, end=end_tag_idx + 1)
+  if !open_tag.contains("http://www.w3.org/2000/svg") {
+    fail("\{label} did not declare SVG namespace http://www.w3.org/2000/svg")
+  }
+  if !body.has_suffix("</svg>") {
+    fail("\{label} SVG output missing closing </svg>")
+  }
+}
+
+///|
+async fn run_logged(
+  program : String,
+  args : Array[String],
+  cwd : String,
+  log_path : String,
+  extra_env~ : Map[String, String] = Map([]),
+) -> Unit {
+  let res = @process.run(
+    program,
+    args,
+    cwd~,
+    extra_env~,
+    stdout=ToFile(log_path),
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  if res.exit_code != 0 {
+    let cmd_str = args.join(" ")
+    fail(
+      "\{program} \{cmd_str} failed (exit \{res.exit_code}); see \{log_path}",
+    )
+  }
+}
+
+///|
+async fn run_static(
+  target : String,
+  workspace : String,
+  output : String,
+) -> Unit {
+  let log_path = "\{output}/consumer-static-\{target}.log"
+  let res = @process.run(
+    "moon",
+    ["run", "example/cmd/static", "--target", target],
+    cwd=workspace,
+    stdout=Collect,
+    stderr=ToFile(log_path),
+    accepted_exit_code=_ => true,
+  )
+  if res.exit_code != 0 {
+    fail(
+      "Static consumer failed for \{target}; see consumer-static-\{target}.log",
+    )
+  }
+  let stdout_bytes = res.stdout_binary()
+  verify_svg_output(stdout_bytes, "Static consumer for \{target}")
+  @fs.write_binary("\{output}/consumer-static-\{target}.svg", stdout_bytes)
+}
+
+///|
+fn is_dev_cache_part(part : String) -> Bool {
+  match part {
+    ".git"
+    | ".moonagent"
+    | ".mooncakes"
+    | "_build"
+    | "target"
+    | "__pycache__" => true
+    _ => false
+  }
+}
+
+///|
+fn is_dev_tree_root(part : String) -> Bool {
+  match part {
+    "adapters" | "tests" | "scripts" | "tools" => true
+    _ => false
+  }
+}
+
+///|
+async fn inspect_archive(
+  archive_path : String,
+  required : Array[String],
+  core : Bool,
+) -> (Json, String, String) {
+  let raw = @fs.read_binary(archive_path)
+  let archive = @zip.read_all(raw[:])
+  let entries = archive.entries()
+  let present : Map[String, Bool] = Map([])
+  let mut uncompressed_bytes = 0L
+  for entry in entries {
+    let name = entry.name()
+    present[name] = true
+    uncompressed_bytes += entry.data().length().to_int64()
+    if name.has_prefix("/") {
+      fail("Unsafe archive path: \{name}")
+    }
+    let parts : Array[String] = []
+    for p in name.split("/") {
+      let s = p.to_owned()
+      if !s.is_empty() {
+        parts.push(s)
+      }
+    }
+    for part in parts {
+      if part == ".." {
+        fail("Unsafe archive path: \{name}")
+      }
+      if is_dev_cache_part(part) {
+        fail("Development cache in archive: \{name}")
+      }
+    }
+    if name.has_suffix("_test.mbt") ||
+      name.has_suffix("_wbtest.mbt") ||
+      name.has_suffix("moon.work") {
+      fail("Test/workspace in library archive: \{name}")
+    }
+    if core && !parts.is_empty() && is_dev_tree_root(parts[0]) {
+      fail("Development tree in core archive: \{name}")
+    }
+    if core &&
+      !parts.is_empty() &&
+      parts[0] == "testdata" &&
+      !name.has_prefix("testdata/packed/") {
+      fail("Large reference data in archive: \{name}")
+    }
+  }
+  let missing : Array[String] = []
+  for req in required {
+    if !present.contains(req) {
+      missing.push(req)
+    }
+  }
+  missing.sort_by((a, b) => a.lexical_compare(b))
+  if !missing.is_empty() {
+    let missing_str = missing.join(", ")
+    fail("Missing release files: \{missing_str}")
+  }
+  let sha256 = @hex.encode(@sha256.sum256(raw))
+  let filename = @path.Path(archive_path).basename().to_owned()
+  let obj : Map[String, Json] = Map([])
+  obj["file"] = Json::string(filename)
+  obj["bytes"] = Json::number(raw.length().to_double())
+  obj["uncompressed_bytes"] = Json::number(uncompressed_bytes.to_double())
+  obj["files"] = Json::number(entries.length().to_double())
+  obj["sha256"] = Json::string(sha256)
+  (Json::object(obj), filename, sha256)
+}
+
+///|
+async fn extract_zip(archive_path : String, dest_dir : String) -> Unit {
+  let raw = @fs.read_binary(archive_path)
+  let archive = @zip.read_all(raw[:])
+  @fs.mkdir(dest_dir, recursive=true, allow_existing=true)
+  for entry in archive.entries() {
+    let name = entry.name()
+    if name.has_prefix("/") || name.contains("..") {
+      fail("Unsafe archive entry: \{name}")
+    }
+    let out_path = "\{dest_dir}/\{name}"
+    if name.has_suffix("/") {
+      @fs.mkdir(out_path, recursive=true, allow_existing=true)
+    } else {
+      let parent = @path.Path(out_path).dirname().to_string()
+      @fs.mkdir(parent, recursive=true, allow_existing=true)
+      @fs.write_binary(out_path, entry.data())
+    }
+  }
+}
+
+///|
+fn is_ignored_consumer_entry(name : String) -> Bool {
+  match name {
+    "_build" | ".mooncakes" | "__pycache__" | "moon.work" => true
+    _ => name.has_suffix(".pyc")
+  }
+}
+
+///|
+async fn copy_consumer_tree(src : String, dst : String) -> Unit {
+  @fs.mkdir(dst, recursive=true, allow_existing=true)
+  let entries = @fs.readdir(src, include_hidden=true, sort=true)
+  for entry in entries {
+    if is_ignored_consumer_entry(entry) {
+      continue
+    }
+    let src_path = "\{src}/\{entry}"
+    let dst_path = "\{dst}/\{entry}"
+    let kind = @fs.kind(src_path, follow_symlink=true)
+    if kind == @fs.FileKind::Directory {
+      copy_consumer_tree(src_path, dst_path)
+    } else if kind == @fs.FileKind::Regular {
+      @fs.write_binary(dst_path, @fs.read_binary(src_path))
+    }
+  }
+}
+
+///|
+async fn collect_files_relative(
+  base : String,
+  rel : String,
+  out : Array[String],
+) -> Unit {
+  let dir = if rel.is_empty() { base } else { "\{base}/\{rel}" }
+  let entries = @fs.readdir(dir, include_hidden=true, sort=true)
+  for entry in entries {
+    let child_rel = if rel.is_empty() { entry } else { "\{rel}/\{entry}" }
+    let full = "\{base}/\{child_rel}"
+    let kind = @fs.kind(full, follow_symlink=true)
+    if kind == @fs.FileKind::Directory {
+      collect_files_relative(base, child_rel, out)
+    } else if kind == @fs.FileKind::Regular {
+      out.push(child_rel)
+    }
+  }
+}
+
+///|
+fn bundle_readme(version : String) -> String {
+  let lines = [
+    "# MoonPlot \{version}",
+    "",
+    "This source release contains the actual moonbit-community/moonplot module package and a",
+    "consumer application. Static plotting and the JS-only rabbita subpackage are",
+    "published together. For registry installation use:",
+    "",
+    "```sh",
+    "moon add moonbit-community/moonplot@\{version}",
+    "```",
+    "",
+    "Install the MoonBit toolchain and a C compiler for native execution. From this",
+    "directory (not an existing project), run:",
+    "",
+    "```sh",
+    "moon run example/cmd/static --target native > chart.svg",
+    "moon build example/cmd/app --target js",
+    "python3 -m http.server 8765 --bind 127.0.0.1",
+    "```",
+    "",
+    "Open http://127.0.0.1:8765/example/ . Hover or click points, toggle the series,",
+    "and update the data. Stop the server with Ctrl+C. No Python runtime is used by",
+    "the plotting library; Python only serves the browser example.",
+    "",
+    "The explicit root moon.work links library/ and example/. The",
+    "library package has no hidden monorepo workspace. Copy the library directory into",
+    "your own workspace and list the module explicitly to integrate the source release;",
+    "example/moon.mod and example/cmd/app/moon.pkg show the versioned dependencies",
+    "and imports. Load library/rabbita/moonplot.css from your application's asset pipeline.",
+    "",
+    "The rabbita subpackage supports only JS. Static core packages support all four",
+    "targets; installing the module also resolves its Rabbita dependencies. Native, wasm, wasm-gc and JS static consumers are tested.",
+    "The browser app is tested with Google Chrome and public Rabbita APIs.",
+    "",
+    "See https://github.com/moonbit-community/moonplot/blob/v\{version}/docs/CAPABILITIES.md",
+    "for acceptance, supported interactions and limits. Apache-2.0; additional notices",
+    "are in library/docs/THIRD_PARTY_NOTICES.md and library/docs/licenses/.",
+    "",
+  ]
+  lines.join("\n")
+}
+
+///|
+fn resolve_against_cwd(p : String) -> String raise {
+  let path = @path.Path(p)
+  if path.is_absolute() {
+    path.normalize().to_string()
+  } else {
+    let cwd = match @env.current_dir() {
+      Some(d) => d
+      None => fail("Cannot determine current working directory")
+    }
+    @path.Path(cwd).join(path).normalize().to_string()
+  }
+}
+
+///|
+fn check_safe_output_dir(output_abs : String, root_abs : String) -> Unit raise {
+  if output_abs == root_abs {
+    fail(
+      "Use an ignored .moonagent/_build output directory, or one outside the repository",
+    )
+  }
+  let prefix = "\{root_abs}/"
+  if output_abs.has_prefix(prefix) {
+    let rel = output_abs.unsafe_substring(
+      start=prefix.length(),
+      end=output_abs.length(),
+    )
+    let first = match rel.find("/") {
+      Some(idx) => rel.unsafe_substring(start=0, end=idx)
+      None => rel
+    }
+    if first != ".moonagent" && first != "_build" {
+      fail(
+        "Use an ignored .moonagent/_build output directory, or one outside the repository",
+      )
+    }
+  }
+}
+
+///|
+fn print_usage() -> Unit {
+  println(
+    "usage: moon run tools/build_release.mbtx [-- [--output OUTPUT] [--allow-dirty] [-h|--help]]",
+  )
+  println("")
+  println(
+    "Package the unified module, verify an external consumer, and assemble a source release.",
+  )
+  println("")
+  println("options:")
+  println("  -h, --help       show this help message and exit")
+  println(
+    "  --output OUTPUT  output directory (default: .moonagent/checkpoints/release)",
+  )
+  println(
+    "  --allow-dirty    Development rehearsal only; never upload these artifacts",
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut output_arg : String? = None
+  let mut allow_dirty = false
+  let mut i = 1
+  while i < args.length() {
+    match args[i] {
+      "--allow-dirty" => {
+        allow_dirty = true
+        i += 1
+      }
+      "--output" => {
+        if i + 1 >= args.length() {
+          println("error: --output requires a value")
+          @env.exit(2)
+        }
+        output_arg = Some(args[i + 1])
+        i += 2
+      }
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      other =>
+        if other.has_prefix("--output=") {
+          output_arg = Some(other.unsafe_substring(start=9, end=other.length()))
+          i += 1
+        } else {
+          println("error: unrecognized argument: \{other}")
+          @env.exit(2)
+        }
+    }
+  }
+  let root = @fs.realpath(repo_root())
+  let output_raw = match output_arg {
+    Some(p) => resolve_against_cwd(p)
+    None => "\{root}/.moonagent/checkpoints/release"
+  }
+  check_safe_output_dir(output_raw, root)
+  @fs.mkdir(output_raw, recursive=true, allow_existing=true)
+  let output = @fs.realpath(output_raw)
+  check_safe_output_dir(output, root)
+
+  let status_res = @process.run(
+    "git",
+    ["status", "--porcelain"],
+    cwd=root,
+    stdout=Collect,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+  let dirty = !status_res.stdout_text().is_empty()
+  let head_res = @process.run(
+    "git",
+    ["rev-parse", "HEAD"],
+    cwd=root,
+    stdout=Collect,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+  let source_commit = head_res.stdout_text().trim().to_owned()
+  if dirty && !allow_dirty {
+    fail("Commit the release sources first (or rehearse with --allow-dirty)")
+  }
+  let mod_text = @fs.read_text("\{root}/moon.mod")
+  let version = parse_mod_field(mod_text, "version")
+  let module_name = parse_mod_field(mod_text, "name")
+  if module_name != "moonbit-community/moonplot" {
+    fail("Unexpected publication module name")
+  }
+  let artifacts = "\{output}/artifacts"
+  @fs.mkdir(artifacts, recursive=true, allow_existing=true)
+  let filename = module_name.replace_all(old="/", new="-") + "-\{version}.zip"
+  let target_dir = "\{output}/module-build"
+  println("Packaging \{module_name} \{version}")
+  run_logged(
+    "moon",
+    ["package", "--target-dir", target_dir],
+    root,
+    "\{output}/module-package.log",
+  )
+  let destination = "\{artifacts}/\{filename}"
+  @fs.write_binary(
+    destination,
+    @fs.read_binary("\{target_dir}/publish/\{filename}"),
+  )
+  let (core_pkg_json, core_file, core_sha) = inspect_archive(
+    destination,
+    [
+      "moon.mod", "README.mbt.md", "LICENSE", "api.mbt", "ticker/moon.pkg", "testdata/packed/logit_object_sort.base64",
+      "testdata/packed/logit_sort.base64", "docs/THIRD_PARTY_NOTICES.md", "docs/licenses/LICENSE-MATPLOTLIB",
+      "rabbita/moon.pkg", "rabbita/README.md", "rabbita/moonplot.css", "rabbita/view.mbt",
+      "rabbita/svg_resources.mbt",
+    ],
+    true,
+  )
+  let packages : Array[Json] = [core_pkg_json]
+  let checksums : Array[(String, String)] = [(core_file, core_sha)]
+
+  let temporary = @fs.tmpdir(prefix="moonplot-v\{version}-consumer-")
+  defer @fs.remove(temporary, recursive=true, allow_missing=true)
+  let workspace_name = "moonplot-v\{version}"
+  let workspace = "\{temporary}/\{workspace_name}"
+  @fs.mkdir(workspace, recursive=true, allow_existing=true)
+  extract_zip(destination, "\{workspace}/library")
+  copy_consumer_tree("\{root}/tests/consumer", "\{workspace}/example")
+  @fs.write_text(
+    "\{workspace}/moon.work",
+    "members = [ \"library\", \"example\" ]\n",
+  )
+  @fs.write_text("\{workspace}/README.md", bundle_readme(version))
+  @fs.write_binary("\{workspace}/LICENSE", @fs.read_binary("\{root}/LICENSE"))
+  // Freeze source inventory before compilation creates caches or fixtures.
+  let source_files : Array[String] = []
+  collect_files_relative(workspace, "", source_files)
+  source_files.sort_by((a, b) => a.lexical_compare(b))
+
+  for target in ["wasm", "wasm-gc", "js", "native"] {
+    println("External static consumer: \{target}")
+    run_static(target, workspace, output)
+  }
+  println("External browser consumer: build + real browser")
+  run_logged(
+    "moon",
+    ["build", "example/cmd/app", "--target", "js"],
+    workspace,
+    "\{output}/consumer-build.log",
+  )
+  run_logged(
+    "node",
+    ["\{root}/tools/verify_release_consumer.cjs", workspace],
+    root,
+    "\{output}/consumer-browser.log",
+    extra_env=Map([("MOONPLOT_CONSUMER_OUTPUT", "\{output}/consumer-browser")]),
+  )
+  let bundle_name = "moonplot-v\{version}-source.zip"
+  let bundle_path = "\{artifacts}/\{bundle_name}"
+  let archive = @zip.Archive::Archive()
+  for rel in source_files {
+    let data = @fs.read_binary("\{workspace}/\{rel}")
+    archive.insert(
+      "\{workspace_name}/\{rel}",
+      data[:],
+      compression=@zip.Compression::Deflate,
+    )
+  }
+  let bundle_bytes = @zip.write(archive, level=9)
+  @fs.write_binary(bundle_path, bundle_bytes)
+  let bundle_sha = @hex.encode(@sha256.sum256(bundle_bytes))
+  let bundle_obj : Map[String, Json] = Map([])
+  bundle_obj["file"] = Json::string(bundle_name)
+  bundle_obj["bytes"] = Json::number(bundle_bytes.length().to_double())
+  bundle_obj["files"] = Json::number(source_files.length().to_double())
+  bundle_obj["sha256"] = Json::string(bundle_sha)
+  packages.push(Json::object(bundle_obj))
+  checksums.push((bundle_name, bundle_sha))
+
+  let verif : Map[String, Json] = Map([])
+  verif["static_targets"] = Json::array(
+    ["wasm", "wasm-gc", "js", "native"].map(Json::string),
+  )
+  verif["dom"] = Json::string("real browser external consumer")
+
+  let manifest : Map[String, Json] = Map([])
+  manifest["version"] = Json::string(version)
+  manifest["source_commit"] = Json::string(source_commit)
+  manifest["dirty_rehearsal"] = Json::boolean(dirty)
+  manifest["delivery"] = Json::string(
+    "Single-module source distribution for moonbit-community/moonplot",
+  )
+  manifest["verification"] = Json::object(verif)
+  manifest["artifacts"] = Json::array(packages)
+
+  if !allow_dirty {
+    let cur_head = @process.run(
+      "git",
+      ["rev-parse", "HEAD"],
+      cwd=root,
+      stdout=Collect,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    )
+    let cur_status = @process.run(
+      "git",
+      ["status", "--porcelain"],
+      cwd=root,
+      stdout=Collect,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    )
+    if cur_head.stdout_text().trim().to_owned() != source_commit ||
+      !cur_status.stdout_text().is_empty() {
+      fail("Release sources changed during verification; commit and rebuild")
+    }
+  }
+  let manifest_str = Json::object(manifest).stringify(indent=2)
+  let manifest_path = "\{artifacts}/release-manifest.json"
+  @fs.write_text(manifest_path, manifest_str + "\n")
+  let manifest_sha = @hex.encode(@sha256.sum256(@fs.read_binary(manifest_path)))
+  checksums.push(("release-manifest.json", manifest_sha))
+  let sums_buf = StringBuilder()
+  for pair in checksums {
+    let (name, digest) = pair
+    sums_buf.write_string("\{digest}  \{name}\n")
+  }
+  @fs.write_text("\{artifacts}/SHA256SUMS", sums_buf.to_string())
+  println(manifest_str)
+}

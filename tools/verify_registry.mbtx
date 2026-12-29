@@ -1,0 +1,424 @@
+----
+import {
+  "moonbitlang/core/archive/zip",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+fn parse_mod_field(text : String, field : String) -> String raise {
+  let prefix = "\{field} = \""
+  for line_view in text.split("\n") {
+    let line = line_view.trim_end(chars="\r").to_owned()
+    if line.has_prefix(prefix) {
+      let rest = line.unsafe_substring(start=prefix.length(), end=line.length())
+      match rest.find("\"") {
+        Some(idx) => return rest.unsafe_substring(start=0, end=idx)
+        None => ()
+      }
+    }
+  }
+  fail("Missing \{field} in moon.mod")
+}
+
+///|
+fn verify_svg_output(data : Bytes, label : String) -> Unit raise {
+  let text = @utf8.decode(data)
+  let trimmed = text.trim().to_owned()
+  let mut body = trimmed
+  if body.has_prefix("<?xml") {
+    match body.find("?>") {
+      Some(idx) =>
+        body = body
+          .unsafe_substring(start=idx + 2, end=body.length())
+          .trim()
+          .to_owned()
+      None => fail("\{label} produced malformed XML declaration")
+    }
+  }
+  if !body.has_prefix("<svg") {
+    fail("\{label} did not produce SVG")
+  }
+  let end_tag_idx = match body.find(">") {
+    Some(idx) => idx
+    None => fail("\{label} produced unclosed <svg> tag")
+  }
+  let open_tag = body.unsafe_substring(start=0, end=end_tag_idx + 1)
+  if !open_tag.contains("http://www.w3.org/2000/svg") {
+    fail("\{label} did not declare SVG namespace http://www.w3.org/2000/svg")
+  }
+  if !body.has_suffix("</svg>") {
+    fail("\{label} SVG output missing closing </svg>")
+  }
+}
+
+///|
+async fn run_logged(
+  program : String,
+  args : Array[String],
+  cwd : String,
+  log_path : String,
+  extra_env~ : Map[String, String] = Map([]),
+) -> Unit {
+  let res = @process.run(
+    program,
+    args,
+    cwd~,
+    extra_env~,
+    stdout=ToFile(log_path),
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  if res.exit_code != 0 {
+    let cmd_str = args.join(" ")
+    fail(
+      "\{program} \{cmd_str} failed (exit \{res.exit_code}); see \{log_path}",
+    )
+  }
+}
+
+///|
+fn is_ignored_consumer_entry(name : String) -> Bool {
+  match name {
+    "_build" | ".mooncakes" | "__pycache__" | "moon.work" => true
+    _ => name.has_suffix(".pyc")
+  }
+}
+
+///|
+async fn copy_tree(src : String, dst : String, ignore_caches : Bool) -> Unit {
+  @fs.mkdir(dst, recursive=true, allow_existing=true)
+  let entries = @fs.readdir(src, include_hidden=true, sort=true)
+  for entry in entries {
+    if ignore_caches && is_ignored_consumer_entry(entry) {
+      continue
+    }
+    let src_path = "\{src}/\{entry}"
+    let dst_path = "\{dst}/\{entry}"
+    let kind = @fs.kind(src_path, follow_symlink=true)
+    if kind == @fs.FileKind::Directory {
+      copy_tree(src_path, dst_path, ignore_caches)
+    } else if kind == @fs.FileKind::Regular {
+      @fs.write_binary(dst_path, @fs.read_binary(src_path))
+    }
+  }
+}
+
+///|
+fn resolve_against_cwd(p : String) -> String raise {
+  let path = @path.Path(p)
+  if path.is_absolute() {
+    path.normalize().to_string()
+  } else {
+    let cwd = match @env.current_dir() {
+      Some(d) => d
+      None => fail("Cannot determine current working directory")
+    }
+    @path.Path(cwd).join(path).normalize().to_string()
+  }
+}
+
+///|
+async fn ensure_no_ancestor_workspace(dir : String) -> Unit {
+  let mut cur = @fs.realpath(dir)
+  while true {
+    if @fs.exists("\{cur}/moon.work") {
+      fail("Found unexpected ancestor moon.work at \{cur}/moon.work")
+    }
+    let parent = @path.Path(cur).dirname().to_string()
+    if parent == cur || parent.is_empty() {
+      break
+    }
+    cur = parent
+  }
+}
+
+///|
+fn print_usage() -> Unit {
+  println(
+    "usage: moon run tools/verify_registry.mbtx -- --expected-archive EXPECTED_ARCHIVE [--output OUTPUT] [-h|--help]",
+  )
+  println("")
+  println(
+    "Verify a published module from a fresh, workspace-free registry consumer.",
+  )
+  println("")
+  println("options:")
+  println(
+    "  -h, --help                         show this help message and exit",
+  )
+  println(
+    "  --expected-archive EXPECTED_ARCHIVE  path to expected published module ZIP",
+  )
+  println(
+    "  --output OUTPUT                    output directory (default: .moonagent/checkpoints/registry-consumer)",
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut expected_archive_arg : String? = None
+  let mut output_arg : String? = None
+  let mut i = 1
+  while i < args.length() {
+    match args[i] {
+      "--expected-archive" => {
+        if i + 1 >= args.length() {
+          println("error: --expected-archive requires a value")
+          @env.exit(2)
+        }
+        expected_archive_arg = Some(args[i + 1])
+        i += 2
+      }
+      "--output" => {
+        if i + 1 >= args.length() {
+          println("error: --output requires a value")
+          @env.exit(2)
+        }
+        output_arg = Some(args[i + 1])
+        i += 2
+      }
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      other =>
+        if other.has_prefix("--expected-archive=") {
+          expected_archive_arg = Some(
+            other.unsafe_substring(start=19, end=other.length()),
+          )
+          i += 1
+        } else if other.has_prefix("--output=") {
+          output_arg = Some(other.unsafe_substring(start=9, end=other.length()))
+          i += 1
+        } else {
+          println("error: unrecognized argument: \{other}")
+          @env.exit(2)
+        }
+    }
+  }
+  guard expected_archive_arg is Some(expected_archive_raw) else {
+    println("error: --expected-archive is required")
+    @env.exit(2)
+  }
+  let root = @fs.realpath(repo_root())
+  let expected_archive = resolve_against_cwd(expected_archive_raw)
+  let output_raw = match output_arg {
+    Some(p) => resolve_against_cwd(p)
+    None => "\{root}/.moonagent/checkpoints/registry-consumer"
+  }
+  @fs.mkdir(output_raw, recursive=true, allow_existing=true)
+  let output = @fs.realpath(output_raw)
+
+  let version = parse_mod_field(@fs.read_text("\{root}/moon.mod"), "version")
+  let mod_name = "moonbit-community/moonplot"
+  let (resp, body) = @async.with_timeout(30_000, () => {
+    @http.get("https://mooncakes.io/api/v0/manifest/\{mod_name}")
+  })
+  if resp.code != 200 {
+    fail("Registry manifest request failed with HTTP \{resp.code}")
+  }
+  let manifest_json = body.json()
+  guard manifest_json is Object(manifest) else {
+    fail("Expected JSON object from registry manifest")
+  }
+  let live_module = match manifest.get("module") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  let live_version = match manifest.get("version") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  let yanked = match manifest.get("yanked") {
+    Some(True) => true
+    _ => false
+  }
+  if live_module != mod_name || live_version != version || yanked {
+    fail("Expected live registry version \{mod_name}@\{version}")
+  }
+  @fs.write_text(
+    "\{output}/public-manifest.json",
+    manifest_json.stringify(indent=2) + "\n",
+  )
+
+  let temporary = @fs.tmpdir(prefix="moonplot-registry-consumer-")
+  defer @fs.remove(temporary, recursive=true, allow_missing=true)
+  let example = "\{temporary}/example"
+  copy_tree("\{root}/tests/consumer", example, true)
+  // Actually exercise the documented moon add, rather than relying on
+  // a fixture's already-declared dependency or any workspace override.
+  let mod_file = "\{example}/moon.mod"
+  let mod_content = @fs.read_text(mod_file).replace_all(
+    old="  \"\{mod_name}@\{version}\",\n",
+    new="",
+  )
+  @fs.write_text(mod_file, mod_content)
+  ensure_no_ancestor_workspace(example)
+
+  // A pure static app declares only MoonPlot. The interactive example
+  // separately declares the Rabbita APIs that its own source imports.
+  let static_dir = "\{temporary}/static"
+  copy_tree("\{example}/cmd/static", "\{static_dir}/cmd/static", false)
+  @fs.write_text(
+    "\{static_dir}/moon.mod",
+    "name = \"moonplot-registry/static\"\nversion = \"\{version}\"\n",
+  )
+  run_logged("moon", ["update"], static_dir, "\{output}/static-update.log")
+  run_logged(
+    "moon",
+    ["add", "\{mod_name}@\{version}"],
+    static_dir,
+    "\{output}/static-add.log",
+  )
+  run_logged("moon", ["update"], example, "\{output}/update.log")
+  run_logged(
+    "moon",
+    ["add", "\{mod_name}@\{version}"],
+    example,
+    "\{output}/add.log",
+  )
+  run_logged("moon", ["install"], example, "\{output}/install.log")
+
+  let dependency = "\{example}/.mooncakes/\{mod_name}"
+  if !@fs.exists(dependency) ||
+    @fs.kind(dependency, follow_symlink=true) != @fs.FileKind::Directory {
+    fail("Installed dependency missing: \{dependency}")
+  }
+  let dep_real = @fs.realpath(dependency)
+  if dep_real == root || dep_real.has_prefix("\{root}/") {
+    fail("Dependency resolved inside repository root: \{dep_real}")
+  }
+  let dep_mod = @fs.read_text("\{dependency}/moon.mod")
+  if parse_mod_field(dep_mod, "name") != mod_name ||
+    parse_mod_field(dep_mod, "version") != version {
+    fail("Installed dependency metadata mismatch")
+  }
+
+  // Check every installed archive file, not only the declared version.
+  let files : Array[Json] = []
+  let expected_raw = @fs.read_binary(expected_archive)
+  let archive = @zip.read_all(expected_raw[:])
+  for entry in archive.entries() {
+    let name = entry.name()
+    if name.has_suffix("/") {
+      continue
+    }
+    let expected_bytes = entry.data().to_owned()
+    let actual_bytes = @fs.read_binary("\{dependency}/\{name}")
+    if actual_bytes != expected_bytes {
+      fail("Registry source differs: \{name}")
+    }
+    let row : Map[String, Json] = Map([])
+    row["file"] = Json::string(name)
+    row["sha256"] = Json::string(@hex.encode(@sha256.sum256(expected_bytes)))
+    files.push(Json::object(row))
+  }
+  @fs.write_text(
+    "\{output}/installed-source-check.json",
+    Json::array(files).stringify(indent=2) + "\n",
+  )
+
+  // This is an asset deployment directory, not a local module: no
+  // moon.mod or moon.work is copied outside the new consumer project.
+  @fs.mkdir("\{temporary}/library/rabbita", recursive=true, allow_existing=true)
+  @fs.write_binary(
+    "\{temporary}/library/rabbita/moonplot.css",
+    @fs.read_binary("\{dependency}/rabbita/moonplot.css"),
+  )
+
+  for target in ["wasm", "wasm-gc", "js", "native"] {
+    println("Registry static consumer: \{target}")
+    let res = @process.run(
+      "moon",
+      ["run", "cmd/static", "--target", target],
+      cwd=static_dir,
+      stdout=Collect,
+      stderr=ToFile("\{output}/static-\{target}.log"),
+      accepted_exit_code=_ => true,
+    )
+    if res.exit_code != 0 {
+      fail("Static registry consumer failed: \{target}")
+    }
+    let stdout_bytes = res.stdout_binary()
+    verify_svg_output(stdout_bytes, "Static registry consumer for \{target}")
+    @fs.write_binary("\{output}/static-\{target}.svg", stdout_bytes)
+  }
+
+  run_logged(
+    "moon",
+    ["build", "cmd/app", "--target", "js"],
+    example,
+    "\{output}/browser-build.log",
+  )
+  // Standalone builds omit the workspace module prefix. Stage that exact
+  // generated JS at the example shell's URL for the shared browser runner.
+  let js_src = "\{example}/_build/js/debug/build/cmd/app/app.js"
+  let js_dst_dir = "\{temporary}/_build/js/debug/build/moonplot-release/consumer/cmd/app"
+  @fs.mkdir(js_dst_dir, recursive=true, allow_existing=true)
+  @fs.write_binary("\{js_dst_dir}/app.js", @fs.read_binary(js_src))
+
+  run_logged(
+    "node",
+    ["\{root}/tools/verify_release_consumer.cjs", temporary],
+    root,
+    "\{output}/browser.log",
+    extra_env=Map([("MOONPLOT_CONSUMER_OUTPUT", "\{output}/browser")]),
+  )
+  let browser_report = @json.parse(
+    @fs.read_text("\{output}/browser/report.json"),
+  )
+  let checks_count = match browser_report {
+    Object(obj) =>
+      match obj.get("checks") {
+        Some(Array(arr)) => arr.length()
+        _ => fail("Missing checks array in browser report.json")
+      }
+    _ => fail("Expected JSON object in browser report.json")
+  }
+
+  let report : Map[String, Json] = Map([])
+  report["module"] = Json::string(mod_name)
+  report["version"] = Json::string(version)
+  report["no_workspace_override"] = Json::boolean(true)
+  report["static_application_imports_only"] = Json::string(mod_name)
+  report["browser_application_declares_framework"] = Json::string(
+    "moonbit-community/rabbita@0.16.7",
+  )
+  report["installed_archive_files_equal"] = Json::number(
+    files.length().to_double(),
+  )
+  report["static_targets"] = Json::array(
+    ["wasm", "wasm-gc", "js", "native"].map(Json::string),
+  )
+  report["browser"] = Json::string(
+    "\{checks_count} real-browser consumer checks passed",
+  )
+  report["installed_source_location"] = Json::string(dep_real)
+
+  let report_str = Json::object(report).stringify(indent=2)
+  @fs.write_text("\{output}/report.json", report_str + "\n")
+  println(report_str)
+}

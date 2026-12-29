@@ -122,7 +122,7 @@ AST 盘点没有声称穷尽 Python 运行时反射。这是明确口径的迁�
 - [独立汇总](../testdata/migration_progress_summary.json)：精确分子/分母、分档、分组、
   敏感性、58 项新增 ID 和两个输入 JSON 的 SHA256。
 - 生成器：[上游清点](../scripts/audit_upstream_api.py)、[当前映射](../scripts/audit_port_api.py)、
-  [独立复算](../scripts/summarize_migration_progress.py)。
+  [独立复算](../scripts/summarize_migration_progress.mbtx)。
 
 固定官方源码的默认目录为
 `.moonagent/audits/2026-10-24/matplotlib-d3ca9172e392048ec242b90e8423e88d1a3000b2`。
@@ -135,7 +135,7 @@ shasum -a 256 .moonagent/audits/2026-10-24/matplotlib-pinned.tar.gz
 tar -xzf .moonagent/audits/2026-10-24/matplotlib-pinned.tar.gz -C .moonagent/audits/2026-10-24
 python3 scripts/audit_upstream_api.py --check
 python3 scripts/audit_port_api.py --check
-python3 scripts/summarize_migration_progress.py --check
+moon run scripts/summarize_migration_progress.mbtx -- --check
 ```
 
 上游脚本校验全部源码/存根/文档输入摘要。当前映射读取工作树；精确复现本次分子须

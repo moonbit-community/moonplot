@@ -23,7 +23,7 @@ make -C /path/to/iana-2026e zic
 /path/to/iana-2026e/zic -b fat -d /path/to/iana-2026e/zoneinfo \
   /path/to/iana-2026e/northamerica /path/to/iana-2026e/europe \
   /path/to/iana-2026e/australasia
-python3 scripts/generate_tzif_fixtures.py /path/to/iana-2026e/zoneinfo
+moon run scripts/generate_tzif_fixtures.mbtx -- /path/to/iana-2026e/zoneinfo
 ```
 
 The fixtures cover America/New_York (v2, historical seconds and US DST),
