@@ -1,6 +1,6 @@
 ///|
 /// This executable imports public core packages, without browser packages.
-fn main raise {
+fn main {
   let figure = @plot.figure(width=600, height=360)
   figure.set_title("MoonPlot from a release archive")
   figure.set_x_label("Sample")

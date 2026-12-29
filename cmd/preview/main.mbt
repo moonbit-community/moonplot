@@ -1,6 +1,6 @@
 ///|
 /// Render a small two-series chart with the existing library.
-fn main raise {
+fn main {
   let xs = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
   let first = [
     9.0, 12.0, 18.0, 16.0, 24.0, 28.0, 27.0, 34.0, 38.0, 36.0, 44.0, 48.0,
