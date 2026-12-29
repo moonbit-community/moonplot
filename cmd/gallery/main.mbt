@@ -1,6 +1,6 @@
 ///|
 /// A small gallery of everyday charts, printed as one SVG document.
-fn main raise {
+fn main {
   let fig = @moonplot.figure(width=1200, height=420)
   let panels = fig.subplots(1, 3)
   fig.subplots_adjust(

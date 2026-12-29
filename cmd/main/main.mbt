@@ -1,6 +1,6 @@
 ///|
 /// Print a small SVG example so the package can be tried without extra tooling.
-fn main raise {
+fn main {
   let fig = @moonplot.figure(width=640, height=400)
   fig.set_title("MoonBit mathplotlib")
   fig.set_x_label("x")
