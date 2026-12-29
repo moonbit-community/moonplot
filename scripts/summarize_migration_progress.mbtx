@@ -1,0 +1,828 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+struct AuditRow {
+  id : String
+  group : String
+  scope : String
+  score_lower : Double
+  score_upper : Double
+  hard_verified : Bool
+}
+
+///|
+fn as_object(value : Json, ctx : String) -> Map[String, Json] raise {
+  match value {
+    Object(map) => map
+    _ => fail("expected object for \{ctx}")
+  }
+}
+
+///|
+fn as_array(value : Json, ctx : String) -> Array[Json] raise {
+  match value {
+    Array(items) => items
+    _ => fail("expected array for \{ctx}")
+  }
+}
+
+///|
+fn as_string(value : Json, ctx : String) -> String raise {
+  match value {
+    String(s) => s
+    _ => fail("expected string for \{ctx}")
+  }
+}
+
+///|
+fn as_number(value : Json, ctx : String) -> Double raise {
+  match value {
+    Number(n, ..) => n
+    _ => fail("expected number for \{ctx}")
+  }
+}
+
+///|
+fn as_bool(value : Json, ctx : String) -> Bool raise {
+  match value {
+    True => true
+    False => false
+    _ => fail("expected bool for \{ctx}")
+  }
+}
+
+///|
+fn get_field(map : Map[String, Json], key : String, ctx : String) -> Json raise {
+  match map.get(key) {
+    Some(v) => v
+    None => fail("missing field \{key} in \{ctx}")
+  }
+}
+
+///|
+fn py_float(value : Double) -> Json {
+  let s = value.to_string()
+  let repr = if s.contains(".") || s.contains("e") || s.contains("E") {
+    s
+  } else {
+    s + ".0"
+  }
+  Json::number(value, repr~)
+}
+
+///|
+fn py_int(value : Int32) -> Json {
+  Json::number(value.to_double(), repr=value.to_string())
+}
+
+///|
+fn score_quarters(score : Double) -> Int32 raise {
+  if score == 0.0 {
+    0
+  } else if score == 0.25 {
+    1
+  } else if score == 0.5 {
+    2
+  } else if score == 0.75 {
+    3
+  } else if score == 1.0 {
+    4
+  } else {
+    fail("invalid score: \{score}")
+  }
+}
+
+///|
+fn score_key(quarters : Int32) -> String {
+  match quarters {
+    0 => "0.0"
+    1 => "0.25"
+    2 => "0.5"
+    3 => "0.75"
+    _ => "1.0"
+  }
+}
+
+///|
+fn unique_objects(
+  rows : Array[Json],
+  ctx : String,
+) -> (Array[String], Map[String, Map[String, Json]]) raise {
+  let order : Array[String] = []
+  let map : Map[String, Map[String, Json]] = Map([])
+  for row in rows {
+    let obj = as_object(row, ctx)
+    let id = as_string(get_field(obj, "id", ctx), "\{ctx}.id")
+    if map.contains(id) {
+      fail("duplicate audit unit: \{id}")
+    }
+    map[id] = obj
+    order.push(id)
+  }
+  (order, map)
+}
+
+///|
+fn parse_audit_rows(
+  order : Array[String],
+  map : Map[String, Map[String, Json]],
+  ctx : String,
+) -> (Array[AuditRow], Map[String, AuditRow]) raise {
+  let rows : Array[AuditRow] = []
+  let by_id : Map[String, AuditRow] = Map([])
+  for id in order {
+    let obj = map.get(id).unwrap()
+    let row : AuditRow = {
+      id,
+      group: match obj.get("group") {
+        Some(String(s)) => s
+        _ => ""
+      },
+      scope: match obj.get("scope") {
+        Some(String(s)) => s
+        _ => ""
+      },
+      score_lower: as_number(
+        get_field(obj, "score_lower", ctx),
+        "\{ctx}.score_lower",
+      ),
+      score_upper: as_number(
+        get_field(obj, "score_upper", ctx),
+        "\{ctx}.score_upper",
+      ),
+      hard_verified: as_bool(
+        get_field(obj, "hard_verified", ctx),
+        "\{ctx}.hard_verified",
+      ),
+    }
+    rows.push(row)
+    by_id[id] = row
+  }
+  (rows, by_id)
+}
+
+///|
+fn compute_total(rows : Array[AuditRow]) -> (Map[String, Json], Double) raise {
+  let mut lower_quarters = 0
+  let mut upper_quarters = 0
+  let mut positive_units = 0
+  let mut full_contract_units = 0
+  let hist : Map[String, Int32] = Map([])
+  for row in rows {
+    let lq = score_quarters(row.score_lower)
+    let uq = score_quarters(row.score_upper)
+    if lq < 0 || lq > uq || uq > 4 {
+      fail("invalid score ordering for \{row.id}")
+    }
+    if row.hard_verified != (lq == 4) {
+      fail("hard_verified mismatch for \{row.id}")
+    }
+    lower_quarters += lq
+    upper_quarters += uq
+    if lq > 0 {
+      positive_units += 1
+    }
+    if lq == 4 {
+      full_contract_units += 1
+    }
+    let key = score_key(lq)
+    hist[key] = hist.get(key).unwrap_or(0) + 1
+  }
+  let hist_keys : Array[String] = []
+  for k, _ in hist {
+    hist_keys.push(k)
+  }
+  hist_keys.sort_by((a, b) => a.lexical_compare(b))
+  let hist_json : Map[String, Json] = Map([])
+  for k in hist_keys {
+    hist_json[k] = py_int(hist.get(k).unwrap())
+  }
+  let n = rows.length()
+  let eq_lower = lower_quarters.to_double() / 4.0
+  let eq_upper = upper_quarters.to_double() / 4.0
+  let out : Map[String, Json] = Map([])
+  out["denominator"] = py_int(n)
+  out["positive_units"] = py_int(positive_units)
+  out["full_contract_units"] = py_int(full_contract_units)
+  out["score_histogram"] = Json::object(hist_json)
+  out["equivalents_lower"] = py_float(eq_lower)
+  out["equivalents_upper"] = py_float(eq_upper)
+  if n > 0 {
+    out["percent_lower"] = py_float(
+      (25 * lower_quarters).to_double() / n.to_double(),
+    )
+    out["percent_upper"] = py_float(
+      (25 * upper_quarters).to_double() / n.to_double(),
+    )
+    out["positive_attachment_percent"] = py_float(
+      (100 * positive_units).to_double() / n.to_double(),
+    )
+  } else {
+    out["percent_lower"] = Json::null()
+    out["percent_upper"] = Json::null()
+    out["positive_attachment_percent"] = Json::null()
+  }
+  (out, eq_lower)
+}
+
+///|
+fn same_key_set(
+  a : Map[String, Map[String, Json]],
+  b : Map[String, Map[String, Json]],
+) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for k, _ in a {
+    if !b.contains(k) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn same_str_set(a : Map[String, Bool], b : Map[String, Bool]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for k, _ in a {
+    if !b.contains(k) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn format_json_compact(value : Json) -> String {
+  let buf = StringBuilder()
+  write_json(buf, value, 0, false)
+  buf.to_string()
+}
+
+///|
+fn format_json_pretty(value : Json) -> String {
+  let buf = StringBuilder()
+  write_json(buf, value, 0, true)
+  buf.to_string()
+}
+
+///|
+fn write_indent(buf : StringBuilder, level : Int32) -> Unit {
+  for _ in 0..<(level * 2) {
+    buf.write_char(' ')
+  }
+}
+
+///|
+fn write_json(
+  buf : StringBuilder,
+  value : Json,
+  level : Int32,
+  pretty : Bool,
+) -> Unit {
+  match value {
+    Null => buf.write_string("null")
+    True => buf.write_string("true")
+    False => buf.write_string("false")
+    Number(n, repr~) =>
+      match repr {
+        Some(r) => buf.write_string(r)
+        None => buf.write_string(n.to_string())
+      }
+    String(s) => buf.write_string(Json::string(s).stringify())
+    Array(items) =>
+      if items.is_empty() {
+        buf.write_string("[]")
+      } else if pretty {
+        buf.write_string("[\n")
+        for i in 0..<items.length() {
+          write_indent(buf, level + 1)
+          write_json(buf, items[i], level + 1, true)
+          if i + 1 < items.length() {
+            buf.write_char(',')
+          }
+          buf.write_char('\n')
+        }
+        write_indent(buf, level)
+        buf.write_char(']')
+      } else {
+        buf.write_char('[')
+        for i in 0..<items.length() {
+          if i > 0 {
+            buf.write_string(", ")
+          }
+          write_json(buf, items[i], level + 1, false)
+        }
+        buf.write_char(']')
+      }
+    Object(map) =>
+      if map.is_empty() {
+        buf.write_string("{}")
+      } else if pretty {
+        buf.write_string("{\n")
+        let mut idx = 0
+        let total = map.length()
+        for k, v in map {
+          write_indent(buf, level + 1)
+          buf.write_string(Json::string(k).stringify())
+          buf.write_string(": ")
+          write_json(buf, v, level + 1, true)
+          if idx + 1 < total {
+            buf.write_char(',')
+          }
+          buf.write_char('\n')
+          idx += 1
+        }
+        write_indent(buf, level)
+        buf.write_char('}')
+      } else {
+        buf.write_char('{')
+        let mut idx = 0
+        for k, v in map {
+          if idx > 0 {
+            buf.write_string(", ")
+          }
+          buf.write_string(Json::string(k).stringify())
+          buf.write_string(": ")
+          write_json(buf, v, level + 1, false)
+          idx += 1
+        }
+        buf.write_char('}')
+      }
+  }
+}
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+fn print_usage() -> Unit {
+  println(
+    "usage: moon run scripts/summarize_migration_progress.mbtx [-- [--check] [-h|--help]]",
+  )
+  println("")
+  println(
+    "Independently validate and summarize the pinned migration API audit.",
+  )
+  println("")
+  println("options:")
+  println("  -h, --help  show this help message and exit")
+  println("  --check     verify checked-in summary matches recomputed output")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut check_mode = false
+  for i in 1..<args.length() {
+    match args[i] {
+      "--check" => check_mode = true
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      other => {
+        println("error: unrecognized argument: \{other}")
+        @env.exit(2)
+      }
+    }
+  }
+  let root = repo_root()
+  let upstream_rel = "testdata/upstream_api_inventory.json"
+  let mapping_rel = "testdata/port_api_mapping.json"
+  let output_rel = "testdata/migration_progress_summary.json"
+  let upstream_path = @path.Path(root)
+    .join(@path.Path(upstream_rel))
+    .to_string()
+  let mapping_path = @path.Path(root).join(@path.Path(mapping_rel)).to_string()
+  let output_path = @path.Path(root).join(@path.Path(output_rel)).to_string()
+
+  let upstream_bytes = @fs.read_binary(upstream_path)
+  let mapping_bytes = @fs.read_binary(mapping_path)
+  let upstream_sha = @hex.encode(@sha256.sum256(upstream_bytes))
+  let mapping_sha = @hex.encode(@sha256.sum256(mapping_bytes))
+
+  let upstream = as_object(
+    @json.parse(@utf8.decode(upstream_bytes)),
+    "upstream",
+  )
+  let mapping = as_object(@json.parse(@utf8.decode(mapping_bytes)), "mapping")
+
+  let (_, source_map) = unique_objects(
+    as_array(get_field(upstream, "items", "upstream"), "upstream.items"),
+    "upstream.items",
+  )
+  let (units_order, units_raw) = unique_objects(
+    as_array(
+      get_field(mapping, "upstream_units", "mapping"),
+      "mapping.upstream_units",
+    ),
+    "mapping.upstream_units",
+  )
+  if !same_key_set(source_map, units_raw) {
+    fail("mapping does not match final inventory")
+  }
+  let (_, rc_source_map) = unique_objects(
+    as_array(get_field(upstream, "rc_keys", "upstream"), "upstream.rc_keys"),
+    "upstream.rc_keys",
+  )
+  let (rc_order, rc_raw) = unique_objects(
+    as_array(get_field(mapping, "rc_keys", "mapping"), "mapping.rc_keys"),
+    "mapping.rc_keys",
+  )
+  if !same_key_set(rc_source_map, rc_raw) {
+    fail("configuration scope mismatch")
+  }
+  let (unit_rows, units_by_id) = parse_audit_rows(
+    units_order, units_raw, "upstream_units",
+  )
+  let (rc_rows, rc_by_id) = parse_audit_rows(rc_order, rc_raw, "rc_keys")
+
+  for row in unit_rows {
+    let src = source_map.get(row.id).unwrap()
+    let src_group = as_string(get_field(src, "group", "source"), "source.group")
+    let src_scope = as_string(get_field(src, "scope", "source"), "source.scope")
+    if row.group != src_group || row.scope != src_scope {
+      fail("group/scope mismatch for \{row.id}")
+    }
+  }
+
+  let runtime : Array[AuditRow] = []
+  for row in unit_rows {
+    let src = source_map.get(row.id).unwrap()
+    if as_string(get_field(src, "scope", "source"), "source.scope") == "runtime" {
+      runtime.push(row)
+    }
+  }
+  let public_rc : Array[AuditRow] = []
+  for row in rc_rows {
+    let src = rc_source_map.get(row.id).unwrap()
+    if as_string(get_field(src, "scope", "rc_source"), "rc_source.scope") ==
+      "public" {
+      public_rc.push(row)
+    }
+  }
+  let primary : Array[AuditRow] = []
+  for row in runtime {
+    primary.push(row)
+  }
+  for row in public_rc {
+    primary.push(row)
+  }
+
+  let (primary_total_map, primary_lower) = compute_total(primary)
+  let (runtime_total_map, _) = compute_total(runtime)
+  let (public_rc_total_map, _) = compute_total(public_rc)
+
+  let upstream_groups = as_object(
+    get_field(upstream, "groups", "upstream"),
+    "upstream.groups",
+  )
+  let groups_json : Map[String, Json] = Map([])
+  let mut groups_denom_sum = 0
+  let mut groups_eq_lower_sum = 0.0
+  for group, label_val in upstream_groups {
+    let selected : Array[AuditRow] = []
+    for row in runtime {
+      if row.group == group {
+        selected.push(row)
+      }
+    }
+    if group == "pyplot_config_style" {
+      for row in public_rc {
+        selected.push(row)
+      }
+    }
+    let (group_tot, group_eq) = compute_total(selected)
+    groups_denom_sum += selected.length()
+    groups_eq_lower_sum += group_eq
+    let group_obj : Map[String, Json] = Map([])
+    group_obj["label"] = label_val
+    for k, v in group_tot {
+      group_obj[k] = v
+    }
+    groups_json[group] = Json::object(group_obj)
+  }
+  if groups_denom_sum != primary.length() {
+    fail("group denominator sum mismatch")
+  }
+  if groups_eq_lower_sum != primary_lower {
+    fail("group equivalents_lower sum mismatch")
+  }
+
+  let core : Array[AuditRow] = []
+  for row in runtime {
+    if row.group != "other_backends_interaction" &&
+      row.group != "projections_toolkits" {
+      core.push(row)
+    }
+  }
+  for row in public_rc {
+    core.push(row)
+  }
+  let witnessed : Array[AuditRow] = []
+  for row in runtime {
+    let src = source_map.get(row.id).unwrap()
+    if as_string(
+        get_field(src, "public_evidence", "source"),
+        "source.public_evidence",
+      ) !=
+      "conventional_public_spelling" {
+      witnessed.push(row)
+    }
+  }
+  for row in public_rc {
+    witnessed.push(row)
+  }
+  let extended : Array[AuditRow] = []
+  for row in unit_rows {
+    extended.push(row)
+  }
+  for row in public_rc {
+    extended.push(row)
+  }
+  let mut runtime_attr_count = 0
+  for
+    attr_val in as_array(
+      get_field(upstream, "attributes", "upstream"),
+      "upstream.attributes",
+    ) {
+    let attr = as_object(attr_val, "attribute")
+    if as_string(get_field(attr, "scope", "attribute"), "attribute.scope") ==
+      "runtime" {
+      runtime_attr_count += 1
+    }
+  }
+
+  let ambiguity : Array[Json] = []
+  for row in primary {
+    if row.score_lower != row.score_upper {
+      ambiguity.push(Json::string(row.id))
+    }
+  }
+
+  let history_summary : Json = match mapping.get("historical_presence") {
+    Some(Object(history)) => {
+      let cur_api_set : Map[String, Bool] = Map([])
+      for
+        v in as_array(
+          get_field(history, "current_api_ids", "history"),
+          "current_api_ids",
+        ) {
+        cur_api_set[as_string(v, "current_api_id")] = true
+      }
+      let expected_cur_api : Map[String, Bool] = Map([])
+      for k, row in units_by_id {
+        if row.score_upper > 0.0 {
+          expected_cur_api[k] = true
+        }
+      }
+      if !same_str_set(cur_api_set, expected_cur_api) {
+        fail("historical current_api_ids mismatch")
+      }
+      let cur_rc_set : Map[String, Bool] = Map([])
+      for
+        v in as_array(
+          get_field(history, "current_rc_ids", "history"),
+          "current_rc_ids",
+        ) {
+        cur_rc_set[as_string(v, "current_rc_id")] = true
+      }
+      let expected_cur_rc : Map[String, Bool] = Map([])
+      for k, row in rc_by_id {
+        if row.score_upper > 0.0 {
+          expected_cur_rc[k] = true
+        }
+      }
+      if !same_str_set(cur_rc_set, expected_cur_rc) {
+        fail("historical current_rc_ids mismatch")
+      }
+
+      let runtime_ids : Map[String, Bool] = Map([])
+      for row in runtime {
+        runtime_ids[row.id] = true
+      }
+      let public_rc_ids : Map[String, Bool] = Map([])
+      for row in public_rc {
+        public_rc_ids[row.id] = true
+      }
+
+      let old_api : Map[String, Bool] = Map([])
+      for
+        v in as_array(
+          get_field(history, "historical_api_ids", "history"),
+          "historical_api_ids",
+        ) {
+        let id = as_string(v, "historical_api_id")
+        if runtime_ids.contains(id) {
+          old_api[id] = true
+        }
+      }
+      let current_api : Map[String, Bool] = Map([])
+      for id, _ in cur_api_set {
+        if runtime_ids.contains(id) {
+          current_api[id] = true
+        }
+      }
+      let old_rc : Map[String, Bool] = Map([])
+      for
+        v in as_array(
+          get_field(history, "historical_rc_ids", "history"),
+          "historical_rc_ids",
+        ) {
+        let id = as_string(v, "historical_rc_id")
+        if public_rc_ids.contains(id) {
+          old_rc[id] = true
+        }
+      }
+      let current_rc : Map[String, Bool] = Map([])
+      for id, _ in cur_rc_set {
+        if public_rc_ids.contains(id) {
+          current_rc[id] = true
+        }
+      }
+      let old_ids : Map[String, Bool] = Map([])
+      for id, _ in old_api {
+        old_ids[id] = true
+      }
+      for id, _ in old_rc {
+        old_ids[id] = true
+      }
+      let current_ids : Map[String, Bool] = Map([])
+      for id, _ in current_api {
+        current_ids[id] = true
+      }
+      for id, _ in current_rc {
+        current_ids[id] = true
+      }
+      let added : Array[String] = []
+      for id, _ in current_ids {
+        if !old_ids.contains(id) {
+          added.push(id)
+        }
+      }
+      added.sort_by((a, b) => a.lexical_compare(b))
+      let removed : Array[String] = []
+      for id, _ in old_ids {
+        if !current_ids.contains(id) {
+          removed.push(id)
+        }
+      }
+      removed.sort_by((a, b) => a.lexical_compare(b))
+
+      let rt_obj : Map[String, Json] = Map([])
+      rt_obj["historical"] = py_int(old_api.length())
+      rt_obj["current"] = py_int(current_api.length())
+
+      let prc_obj : Map[String, Json] = Map([])
+      prc_obj["historical"] = py_int(old_rc.length())
+      prc_obj["current"] = py_int(current_rc.length())
+
+      let p_len = primary.length()
+      let ps_obj : Map[String, Json] = Map([])
+      ps_obj["denominator"] = py_int(p_len)
+      ps_obj["historical_positive_units"] = py_int(old_ids.length())
+      ps_obj["current_positive_units"] = py_int(current_ids.length())
+      ps_obj["historical_presence_percent"] = py_float(
+        (100 * old_ids.length()).to_double() / p_len.to_double(),
+      )
+      ps_obj["current_presence_percent"] = py_float(
+        (100 * current_ids.length()).to_double() / p_len.to_double(),
+      )
+      ps_obj["presence_percentage_point_change"] = py_float(
+        (100 * (current_ids.length() - old_ids.length())).to_double() /
+        p_len.to_double(),
+      )
+      ps_obj["added_ids"] = Json::array(added.map(Json::string))
+      ps_obj["removed_ids"] = Json::array(removed.map(Json::string))
+
+      let h_obj : Map[String, Json] = Map([])
+      h_obj["ref"] = get_field(history, "ref", "history")
+      h_obj["comparison_contract"] = get_field(
+        history, "comparison_contract", "history",
+      )
+      h_obj["runtime_api"] = Json::object(rt_obj)
+      h_obj["public_rc"] = Json::object(prc_obj)
+      h_obj["primary_scope"] = Json::object(ps_obj)
+      Json::object(h_obj)
+    }
+    _ => Json::null()
+  }
+
+  let (witnessed_map, _) = compute_total(witnessed)
+  let (extended_map, _) = compute_total(extended)
+  let (core_map, _) = compute_total(core)
+
+  let scope_sens : Map[String, Json] = Map([])
+  scope_sens["only_stub_or_documentation_witness_plus_public_rc"] = Json::object(
+    witnessed_map,
+  )
+  scope_sens["include_development_api_plus_public_rc"] = Json::object(
+    extended_map,
+  )
+  scope_sens["static_2d_svg_public_api_plus_rc_including_text_font"] = Json::object(
+    core_map,
+  )
+  scope_sens["additional_runtime_attribute_units"] = py_int(runtime_attr_count)
+  scope_sens["attributes_zero_credit_denominator_sensitivity_percent"] = py_float(
+    100.0 * primary_lower / (primary.length() + runtime_attr_count).to_double(),
+  )
+  scope_sens["attribute_note"] = Json::string(
+    "Fields are separately inventoried, not individually graded. This variant adds them without extra credit; it is a denominator sensitivity, not a verified estimate of field support.",
+  )
+
+  let mut one_quarter_lower_sum = 0.0
+  for row in primary {
+    if row.score_lower > 0.0 && row.score_lower < 1.0 {
+      let shifted = row.score_lower - 0.25
+      one_quarter_lower_sum += if shifted > 0.0 { shifted } else { 0.0 }
+    } else {
+      one_quarter_lower_sum += row.score_lower
+    }
+  }
+  let grading_sens : Map[String, Json] = Map([])
+  grading_sens["ambiguous_unit_ids"] = Json::array(ambiguity)
+  grading_sens["all_partial_items_one_quarter_lower_percent"] = py_float(
+    100.0 * one_quarter_lower_sum / primary.length().to_double(),
+  )
+  grading_sens["note"] = Json::string(
+    "One-grade-down sensitivity tests grading policy. It is not a statistical confidence interval or a change to the published rubric.",
+  )
+
+  let input_f1 : Map[String, Json] = Map([])
+  input_f1["path"] = Json::string(upstream_rel)
+  input_f1["sha256"] = Json::string(upstream_sha)
+  let input_f2 : Map[String, Json] = Map([])
+  input_f2["path"] = Json::string(mapping_rel)
+  input_f2["sha256"] = Json::string(mapping_sha)
+
+  let upstream_meta = as_object(
+    get_field(upstream, "upstream", "upstream"),
+    "upstream.upstream",
+  )
+  let port_baseline = match mapping.get("port_baseline") {
+    Some(v) => v
+    None =>
+      match mapping.get("port_head") {
+        Some(v) => v
+        None => Json::null()
+      }
+  }
+
+  let result : Map[String, Json] = Map([])
+  result["date"] = Json::string("2026-10-24")
+  result["metric"] = Json::string(
+    "Equal-weight canonical public API/configuration migration-equivalent index",
+  )
+  result["input_files"] = Json::array([
+    Json::object(input_f1),
+    Json::object(input_f2),
+  ])
+  result["upstream_commit"] = get_field(
+    upstream_meta, "commit", "upstream.upstream",
+  )
+  result["port_baseline"] = port_baseline
+  result["primary_runtime_api_plus_public_rc"] = Json::object(primary_total_map)
+  result["runtime_api_only"] = Json::object(runtime_total_map)
+  result["public_rc_only"] = Json::object(public_rc_total_map)
+  result["groups"] = Json::object(groups_json)
+  result["scope_sensitivity"] = Json::object(scope_sens)
+  result["grading_sensitivity"] = Json::object(grading_sens)
+  result["history_presence_only"] = history_summary
+  result["interpretation"] = Json::string(
+    "Breadth and disclosed readiness under this API rubric; not engineering-hours completion, pixel fidelity, all valid Python executions, test coverage, or Moon source-line coverage.",
+  )
+
+  let content = format_json_pretty(Json::object(result)) + "\n"
+  if check_mode {
+    let existing = @fs.read_text(output_path)
+    if existing != content {
+      fail("migration summary differs")
+    }
+  } else {
+    @fs.write_text(output_path, content)
+  }
+  println(format_json_compact(Json::object(primary_total_map)))
+}

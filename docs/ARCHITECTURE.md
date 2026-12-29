@@ -142,7 +142,7 @@ fixture pattern rather than duplicate large arrays as source code.
 ## Maintenance checks
 
 ```sh
-python3 tools/check_structure.py
+moon run tools/check_structure.mbtx
 moon check --target all
 moon test tests/api tests/integration/* --target all
 moon info
@@ -195,6 +195,6 @@ these ignored logs are not required to reproduce the public commands above.
 
 The module's canonical backend is Wasm. On the current toolchain, `moon info --target js`
 reports backend differences without replacing JS-only canonical interface files.
-Run `python3 tools/update_interfaces.py` to run `moon info --target all`, retain the exact
+Run `moon run tools/update_interfaces.mbtx` to run `moon info --target all`, retain the exact
 compiler-generated JS interfaces for `rabbita/` and its executables, and run `moon fmt`.
 Review generated diffs as usual; do not manually edit `.mbti` signatures.

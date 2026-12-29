@@ -104,7 +104,7 @@ cd ../..
 PLAYWRIGHT_MODULE=/path/to/node_modules/playwright node adapters/rabbita/browser_test.cjs
 PLAYWRIGHT_MODULE=/path/to/node_modules/playwright node adapters/rabbita/resource_browser_test.cjs
 # 先提交发布源；工具会拒绝未提交的正式发布包。
-PLAYWRIGHT_MODULE=/path/to/node_modules/playwright python3 tools/build_release.py
+PLAYWRIGHT_MODULE=/path/to/node_modules/playwright moon run tools/build_release.mbtx
 ```
 
 资源回归有旧版真实失败依据：相同文档中 8 个重复 ID，蓝图误用红图渐变且裁剪反向。
@@ -116,7 +116,7 @@ adapter 时影响它自己的归档。两个包均排除测试/缓存/原工作�
 仓库里的原始测试和参考数据均保留。
 
 详细本地证据在忽略目录 `.moonagent/checkpoints/M2/`；命令、fixture 和 runner 随 Git 提交，
-发布包的外部消费由 `tools/build_release.py` 与 `tools/verify_release_consumer.cjs` 复现。
+发布包的外部消费由 `tools/build_release.mbtx` 与 `tools/verify_release_consumer.cjs` 复现。
 原 G2.1 行为与数据契约见 [DOM 说明](RABBITA_DOM.md)。
 
 ## 后续范围

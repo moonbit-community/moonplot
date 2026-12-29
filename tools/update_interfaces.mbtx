@@ -1,0 +1,98 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn collect_pkg_dirs(
+  root : String,
+  rel_dir : String,
+  out : Array[String],
+) -> Unit {
+  let full_dir = @path.Path(root).join(@path.Path(rel_dir)).to_string()
+  let entries = @fs.readdir(full_dir, sort=true)
+  for entry in entries {
+    let rel_child = "\{rel_dir}/\{entry}"
+    let full_child = @path.Path(root).join(@path.Path(rel_child)).to_string()
+    let kind = @fs.kind(full_child, follow_symlink=true)
+    if entry == "moon.pkg" && kind == @fs.FileKind::Regular {
+      out.push(rel_dir)
+    } else if kind == @fs.FileKind::Directory {
+      collect_pkg_dirs(root, rel_child, out)
+    }
+  }
+}
+
+///|
+fn print_usage() -> Unit {
+  println("usage: moon run tools/update_interfaces.mbtx [-- [-h|--help]]")
+  println("")
+  println(
+    "Generate core interfaces and retain compiler interfaces for JS-only packages.",
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  for i in 1..<args.length() {
+    match args[i] {
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      other => {
+        println("error: unrecognized argument: \{other}")
+        @env.exit(2)
+      }
+    }
+  }
+  let root = repo_root()
+  ignore(
+    @process.run(
+      "moon",
+      ["info", "--target", "all"],
+      cwd=root,
+      stdout=Inherit,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    ),
+  )
+  // With a Wasm preferred target, current Moon reports JS-only differences
+  // but leaves their canonical files untouched. Retain the exact compiler
+  // output rather than manually editing generated signatures.
+  let pkg_dirs : Array[String] = []
+  collect_pkg_dirs(root, "rabbita", pkg_dirs)
+  pkg_dirs.sort_by((a, b) => a.lexical_compare(b))
+  for pkg_rel in pkg_dirs {
+    let pkg_name = @path.Path(pkg_rel).basename().to_owned()
+    let compiled = "\{root}/_build/js/debug/check/\{pkg_rel}/\{pkg_name}.mbti"
+    if !@fs.exists(compiled) ||
+      @fs.kind(compiled, follow_symlink=true) != @fs.FileKind::Regular {
+      fail("Missing generated JS interface: \{compiled}")
+    }
+    let dest = "\{root}/\{pkg_rel}/pkg.generated.mbti"
+    @fs.write_binary(dest, @fs.read_binary(compiled))
+  }
+  ignore(
+    @process.run("moon", ["fmt"], cwd=root, stdout=Inherit, stderr=Inherit, accepted_exit_code=code => {
+      code == 0
+    }),
+  )
+}

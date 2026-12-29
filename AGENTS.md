@@ -42,7 +42,7 @@ You can browse and install extra skills here:
 - Split maintained MoonBit files by responsibility before they exceed 2,000
   lines. Move complete `///|` blocks without exposing private helpers merely to
   cross a file boundary. Generated resources and reference fixtures keep their
-  provenance and regeneration commands. Run `python3 tools/check_structure.py`.
+  provenance and regeneration commands. Run `moon run tools/check_structure.mbtx`.
 
 ## Coding convention
 

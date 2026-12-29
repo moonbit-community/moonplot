@@ -383,10 +383,10 @@ generated resources, and reference fixtures.
 From the repository root:
 
 ```sh
-python3 tools/check_structure.py
+moon run tools/check_structure.mbtx
 moon check --target all
 moon test --target all
-python3 tools/update_interfaces.py
+moon run tools/update_interfaces.mbtx
 moon fmt
 ```
 

@@ -1,0 +1,275 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+let hex_digits : FixedArray[Char] = [
+  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+]
+
+///|
+fn write_hex_bytes(buf : StringBuilder, data : BytesView) -> Unit {
+  buf.write_string("b\"")
+  for b in data {
+    let v = b.to_int()
+    buf.write_string("\\x")
+    buf.write_char(hex_digits[(v >> 4) & 0xf])
+    buf.write_char(hex_digits[v & 0xf])
+  }
+  buf.write_char('"')
+}
+
+///|
+fn format_chunked_literal(key : String, data : Bytes) -> String {
+  let buf = StringBuilder()
+  buf.write_string("///|\nlet tzif_")
+  buf.write_string(key)
+  buf.write_string(" : Bytes = ")
+  let mut offset = 0
+  let mut first = true
+  while offset < data.length() {
+    if !first {
+      buf.write_string(" +\n  ")
+    }
+    first = false
+    let end = if offset + 64 < data.length() {
+      offset + 64
+    } else {
+      data.length()
+    }
+    write_hex_bytes(buf, data[offset:end])
+    offset = end
+  }
+  buf.write_char('\n')
+  buf.to_string()
+}
+
+///|
+fn format_single_literal(key : String, data : Bytes) -> String {
+  let buf = StringBuilder()
+  buf.write_string("///|\nlet tzif_")
+  buf.write_string(key)
+  buf.write_string(" : Bytes = ")
+  write_hex_bytes(buf, data[:])
+  buf.write_char('\n')
+  buf.to_string()
+}
+
+///|
+fn write_u32_be(buf : Buffer, value : Int32) -> Unit {
+  buf.write_uint_be(value.reinterpret_as_uint())
+}
+
+///|
+fn write_i32_be(buf : Buffer, value : Int32) -> Unit {
+  buf.write_int_be(value)
+}
+
+///|
+fn write_i64_be(buf : Buffer, value : Int64) -> Unit {
+  buf.write_int64_be(value)
+}
+
+///|
+fn write_tzif_block(
+  buf : Buffer,
+  width : Int32,
+  offset : Int32,
+  entries : Array[(Int64, Int32)],
+  include_leap : Bool,
+  initial_name : Bytes,
+) -> Unit {
+  let names_len = initial_name.length() + 1
+  buf.write_bytesview(b"TZif2"[:])
+  for _ in 0..<15 {
+    buf.write_byte(b'\x00')
+  }
+  write_u32_be(buf, 0)
+  write_u32_be(buf, 0)
+  write_u32_be(buf, if include_leap { 1 } else { 0 })
+  write_u32_be(buf, entries.length())
+  write_u32_be(buf, 2)
+  write_u32_be(buf, names_len)
+  for pair in entries {
+    let (at, _) = pair
+    if width == 8 {
+      write_i64_be(buf, at)
+    } else {
+      write_i32_be(buf, at.to_int())
+    }
+  }
+  for pair in entries {
+    let (_, kind) = pair
+    buf.write_byte(kind.to_byte())
+  }
+  write_i32_be(buf, offset)
+  buf.write_byte(b'\x00')
+  buf.write_byte(b'\x00')
+  write_i32_be(buf, 3600)
+  buf.write_byte(b'\x00')
+  buf.write_byte(b'\x00')
+  buf.write_bytesview(initial_name[:])
+  buf.write_byte(b'\x00')
+  if include_leap {
+    if width == 8 {
+      write_i64_be(buf, 78796800L)
+    } else {
+      write_i32_be(buf, 78796800)
+    }
+    write_i32_be(buf, 1)
+  }
+}
+
+///|
+fn synthetic(
+  offset : Int32,
+  transitions~ : Array[(Int64, Int32)] = [],
+  leap~ : Bool = false,
+  footer~ : Bytes = b"",
+  initial_name~ : Bytes = b"LMT",
+) -> Bytes {
+  let buf = Buffer()
+  write_tzif_block(buf, 4, offset, [], false, initial_name)
+  write_tzif_block(buf, 8, offset, transitions, leap, initial_name)
+  buf.write_byte(b'\n')
+  buf.write_bytesview(footer[:])
+  buf.write_byte(b'\n')
+  buf.to_bytes()
+}
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+fn print_usage() -> Unit {
+  println(
+    "usage: moon run scripts/generate_tzif_fixtures.mbtx -- ZONEINFO_DIRECTORY",
+  )
+  println("")
+  println(
+    "Generate test-only Bytes literals from compiled IANA 2026e zoneinfo.",
+  )
+  println(
+    "The compiler command and pinned data archive hash are in testdata/tzif/README.md.",
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut source_opt : String? = None
+  for i in 1..<args.length() {
+    match args[i] {
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      arg =>
+        if arg.has_prefix("-") {
+          println("error: unrecognized argument: \{arg}")
+          @env.exit(2)
+        } else if source_opt is None {
+          source_opt = Some(arg)
+        } else {
+          println("error: unexpected extra argument: \{arg}")
+          @env.exit(2)
+        }
+    }
+  }
+  guard source_opt is Some(source) else {
+    print_usage()
+    @env.exit(2)
+  }
+  let root = repo_root()
+  let zones : Array[(String, String)] = [
+    ("new_york", "America/New_York"),
+    ("paris", "Europe/Paris"),
+    ("lord_howe", "Australia/Lord_Howe"),
+    ("nuuk", "America/Nuuk"),
+  ]
+  let manifest : Map[String, Json] = Map([])
+  let literals : Map[String, String] = Map([])
+  let tzif_dir = @path.Path(root).join(@path.Path("testdata/tzif")).to_string()
+  @fs.mkdir(tzif_dir, recursive=true, allow_existing=true)
+  for pair in zones {
+    let (key, name) = pair
+    let src_path = @path.Path(source).join(@path.Path(name)).to_string()
+    let data = @fs.read_binary(src_path)
+    let out_tzif = @path.Path(tzif_dir)
+      .join(@path.Path("\{key}.tzif"))
+      .to_string()
+    @fs.write_binary(out_tzif, data)
+    let entry : Map[String, Json] = Map([])
+    entry["zone"] = Json::string(name)
+    entry["release"] = Json::string("2026e")
+    entry["sha256"] = Json::string(@hex.encode(@sha256.sum256(data)))
+    manifest[key] = Json::object(entry)
+    literals[key] = format_chunked_literal(key, data)
+  }
+  let extra : Array[(String, Bytes)] = [
+    ("fixed", synthetic(561)),
+    ("leap", synthetic(0, leap=true)),
+    ("outsize_offset", synthetic(86400)),
+    ("rule_only", synthetic(0, footer=b"EST5EDT,M3.2.0,M11.1.0")),
+    (
+      "outside_calendar",
+      synthetic(0, transitions=[(-9223372036854775808L, 1), (253402300900L, 0)]),
+    ),
+  ]
+  for pair in extra {
+    let (key, data) = pair
+    literals[key] = format_single_literal(key, data)
+  }
+  let targets : Array[(String, Array[String])] = [
+    (
+      "ticker/date",
+      [
+        "new_york", "paris", "lord_howe", "nuuk", "fixed", "leap", "outsize_offset",
+        "rule_only", "outside_calendar",
+      ],
+    ),
+    ("scene", ["new_york", "paris"]),
+    ("pyplot", ["new_york"]),
+  ]
+  for target in targets {
+    let (pkg, keys) = target
+    let buf = StringBuilder()
+    buf.write_string(
+      "// Generated by scripts/generate_tzif_fixtures.mbtx; IANA 2026e, public domain.\n\n",
+    )
+    for i in 0..<keys.length() {
+      if i > 0 {
+        buf.write_char('\n')
+      }
+      buf.write_string(literals.get(keys[i]).unwrap())
+    }
+    let out_mbt = @path.Path(root)
+      .join(@path.Path("\{pkg}/tzif_fixture_test.mbt"))
+      .to_string()
+    @fs.write_text(out_mbt, buf.to_string())
+  }
+  let manifest_path = @path.Path(tzif_dir)
+    .join(@path.Path("manifest.json"))
+    .to_string()
+  @fs.write_text(
+    manifest_path,
+    Json::object(manifest).stringify(indent=2) + "\n",
+  )
+}

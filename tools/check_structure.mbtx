@@ -1,0 +1,252 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+let max_maintained_lines = 2000
+
+///|
+struct SourceEntry {
+  path : String
+  lines : Int32
+  bytes : Int32
+  generated : Bool
+  is_test : Bool
+}
+
+///|
+fn is_allowed_root_file(name : String) -> Bool {
+  match name {
+    ".gitattributes"
+    | ".gitignore"
+    | ".moonignore"
+    | "AGENTS.md"
+    | "LICENSE"
+    | "README.md"
+    | "README.mbt.md"
+    | "api.mbt"
+    | "moon.mod"
+    | "moon.pkg"
+    | "pkg.generated.mbti" => true
+    _ => false
+  }
+}
+
+///|
+fn split_lines(text : String) -> Array[String] {
+  let lines : Array[String] = []
+  let len = text.length()
+  let mut start = 0
+  let mut i = 0
+  while i < len {
+    let ch = text[i]
+    if ch == '\n' {
+      lines.push(text.unsafe_substring(start~, end=i))
+      i += 1
+      start = i
+    } else if ch == '\r' {
+      lines.push(text.unsafe_substring(start~, end=i))
+      i += 1
+      if i < len && text[i] == '\n' {
+        i += 1
+      }
+      start = i
+    } else {
+      i += 1
+    }
+  }
+  if start < len {
+    lines.push(text.unsafe_substring(start~, end=len))
+  }
+  lines
+}
+
+///|
+fn pad_left(s : String, width : Int32) -> String {
+  if s.length() >= width {
+    s
+  } else {
+    let buf = StringBuilder()
+    for _ in 0..<(width - s.length()) {
+      buf.write_char(' ')
+    }
+    buf.write_string(s)
+    buf.to_string()
+  }
+}
+
+///|
+async fn repo_root() -> String {
+  let res = @process.run(
+    "git",
+    ["rev-parse", "--show-toplevel"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn is_regular_file(path : String) -> Bool {
+  if !@fs.exists(path) {
+    return false
+  }
+  @fs.kind(path, follow_symlink=true) == @fs.FileKind::Regular
+}
+
+///|
+fn entry_to_json(entry : SourceEntry) -> Json {
+  let obj : Map[String, Json] = Map([])
+  obj["path"] = Json::string(entry.path)
+  obj["lines"] = Json::number(entry.lines.to_double())
+  obj["bytes"] = Json::number(entry.bytes.to_double())
+  obj["generated"] = Json::boolean(entry.generated)
+  obj["test"] = Json::boolean(entry.is_test)
+  Json::object(obj)
+}
+
+///|
+fn print_usage() -> Unit {
+  println(
+    "usage: moon run tools/check_structure.mbtx [-- [--json] [-h|--help]]",
+  )
+  println("")
+  println(
+    "Check the small facade and report maintained versus generated source sizes.",
+  )
+  println("")
+  println("options:")
+  println("  -h, --help  show this help message and exit")
+  println("  --json      print the full source inventory")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut json_mode = false
+  for i in 1..<args.length() {
+    match args[i] {
+      "--json" => json_mode = true
+      "-h" | "--help" => {
+        print_usage()
+        @env.exit(0)
+      }
+      other => {
+        println("error: unrecognized argument: \{other}")
+        @env.exit(2)
+      }
+    }
+  }
+  let root = repo_root()
+  let ls = @process.run(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    cwd=root,
+    stdout=Collect,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+  let raw_list = ls.stdout_text()
+  let seen : Map[String, Bool] = Map([])
+  let names : Array[String] = []
+  for part in raw_list.split("\u{0}") {
+    let name = part.to_owned()
+    if !name.is_empty() && !seen.contains(name) {
+      seen[name] = true
+      names.push(name)
+    }
+  }
+  names.sort_by((a, b) => a.lexical_compare(b))
+  let sources : Array[SourceEntry] = []
+  let root_files : Array[String] = []
+  let errors : Array[String] = []
+  for name in names {
+    let full = @path.Path(root).join(@path.Path(name)).to_string()
+    if !is_regular_file(full) {
+      continue
+    }
+    if !name.contains("/") {
+      root_files.push(name)
+      if !is_allowed_root_file(name) {
+        errors.push(
+          "\{name}: move implementation or tests out of the facade root",
+        )
+      }
+    }
+    if !name.has_suffix(".mbt") {
+      continue
+    }
+    let bytes = @fs.read_binary(full)
+    let text = @utf8.decode(bytes)
+    let lines = split_lines(text)
+    let base = @path.Path(name).basename().to_owned()
+    let is_test = base.has_suffix("_test.mbt") || base.has_suffix("_wbtest.mbt")
+    let mut has_gen_header = false
+    let limit = if lines.length() < 6 { lines.length() } else { 6 }
+    for idx in 0..<limit {
+      if lines[idx].has_prefix("// Generated") {
+        has_gen_header = true
+        break
+      }
+    }
+    let generated = has_gen_header || (is_test && base.contains("_reference_"))
+    let entry : SourceEntry = {
+      path: name,
+      lines: lines.length(),
+      bytes: bytes.length(),
+      generated,
+      is_test,
+    }
+    sources.push(entry)
+    if !generated && entry.lines > max_maintained_lines {
+      errors.push(
+        "\{name}: \{entry.lines} maintained lines exceed \{max_maintained_lines}; split complete blocks by responsibility",
+      )
+    }
+  }
+  if json_mode {
+    let report : Map[String, Json] = Map([])
+    report["root_files"] = Json::array(root_files.map(Json::string))
+    report["sources"] = Json::array(sources.map(entry_to_json))
+    report["errors"] = Json::array(errors.map(Json::string))
+    println(Json::object(report).stringify(indent=2))
+  } else {
+    let maintained = sources.filter(row => !row.generated)
+    let generated = sources.filter(row => row.generated)
+    println("Facade root: \{root_files.length()} tracked files")
+    println(
+      "Maintained MoonBit sources: \{maintained.length()}; generated sources: \{generated.length()}",
+    )
+    let top = maintained.copy()
+    top.sort_by((a, b) => {
+      if b.lines != a.lines {
+        b.lines.compare(a.lines)
+      } else {
+        a.path.lexical_compare(b.path)
+      }
+    })
+    let show_count = if top.length() < 5 { top.length() } else { 5 }
+    for i in 0..<show_count {
+      let row = top[i]
+      let count_str = pad_left(row.lines.to_string(), 4)
+      println("  \{count_str} lines  \{row.path}")
+    }
+    for error in errors {
+      println("ERROR: \{error}")
+    }
+    if errors.is_empty() {
+      println("Structure checks passed.")
+    }
+  }
+  if !errors.is_empty() {
+    @env.exit(1)
+  }
+}
